@@ -1,0 +1,5 @@
+# Phase 8 — Locust load-testing image dependencies.
+# Pinned per tech-stack.md's lock discipline (was "latest stable" before Phase
+# 8; locked here to an exact version like every other pinned dependency).
+# Confirmed current stable via PyPI at Phase 8 planning time (2026-12-01).
+locust==2.46.1

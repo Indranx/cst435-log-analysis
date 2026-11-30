@@ -1,16 +1,24 @@
-# Two ServiceAccounts in log-analysis:
-#   api-sa          - used by the FastAPI pod; creates Spark driver pods via spark-submit
-#   spark-driver-sa - used by the Spark driver; creates executor pods + the driver's headless service
+# Two ServiceAccounts in log-analysis, each with its OWN minimal Role (Phase 8
+# tightening — previously both shared one permissive Role; see the project notes, Phase 2
+# and Phase 8 entries, and refs/fastapi.md):
+#   api-sa          - used by the FastAPI pod; creates Spark driver pods via spark-submit,
+#                      polls driver pod status for GET /jobs/{id}. Does NOT create executors,
+#                      does NOT create/touch Services, does NOT read PVCs via the API server
+#                      (GET /results reads the filesystem through its own PVC mount, not kubectl).
+#   spark-driver-sa - used by the Spark driver pod itself; creates executor pods + the
+#                      driver's headless Service (for executor->driver callbacks), and at
+#                      shutdown issues a label-selected deletecollection of PVCs it owns
+#                      (spark-app-selector=<id> - ours don't carry that label, so nothing is
+#                      ever actually deleted, but the verb must be granted or the driver logs
+#                      a noisy ERROR on every job; see the project notes, Phase 4 entry).
 #
-# Both share one Role spec (log-analysis-spark-ops) for simplicity. Tightening to per-SA
-# permissions is a later cleanup; see the project notes, Phase 2 entry when that happens.
+# driver-cleanup-sa (Phase 6) has its own separate, already-minimal Role defined in
+# driver-cleanup-cronjob.yaml (pods: list,delete only) - untouched by this file.
 #
-# Verbs cover what Spark-on-K8s needs:
-#   - pods: create/get/list/watch/delete + pods/log (fetch driver logs), pods/exec (debug)
-#   - configmaps: create/get/list/watch/delete (Spark writes submit-time configs)
-#   - services: create/get/list/watch/delete (headless driver service for executor callbacks)
-#   - persistentvolumeclaims: get/list/watch (mount datasets/results) + deletecollection
-#     (driver shutdown cleanup of Spark-labelled PVCs; see rule comment below)
+# Verb hypotheses below were the Phase 8 A2 starting point; A3's dry-run of every real
+# job path (sparkpi, a full 5-analysis run with executors, GET /jobs, GET /results) is
+# what proves them sufficient. Any verb added back after that dry-run carries a comment
+# naming which Spark/API call needed it.
 ---
 apiVersion: v1
 kind: ServiceAccount
@@ -27,28 +35,87 @@ metadata:
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
-  name: log-analysis-spark-ops
+  name: api-sa-role
   namespace: log-analysis
 rules:
+  # Submits the driver pod (spark-submit cluster mode creates it directly) and
+  # polls it for GET /jobs/{id} (phase, node, failure reason via k8s.py).
+  # patch (Phase 8 A3 dry-run finding): Spark's fabric8 submission client PATCHes
+  # the driver pod and its ConfigMap after creation (observed: "cannot patch
+  # resource pods"/"configmaps" Forbidden without this verb — likely to set
+  # ownerReferences so the ConfigMap is garbage-collected with the pod). Without
+  # it spark-submit's Kubernetes client call fails and no driver pod is ever
+  # created at all.
   - apiGroups: [""]
-    resources: ["pods", "configmaps", "services"]
-    verbs: ["create", "get", "list", "watch", "delete", "deletecollection", "patch"]
+    resources: ["pods"]
+    verbs: ["create", "get", "list", "watch", "delete", "patch"]
   - apiGroups: [""]
-    resources: ["pods/log", "pods/exec", "pods/status"]
-    verbs: ["get", "list", "watch", "create"]
+    resources: ["pods/status"]
+    verbs: ["get"]
+  # Spark's submission client writes a SPARK_CONF_DIR ConfigMap for the driver
+  # at submit time; delete covers cleanup if a submit is aborted; patch - see
+  # the pods rule comment above (same finding, same fix).
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    verbs: ["create", "get", "delete", "patch"]
+  # services (Phase 8 A3 dry-run finding, 2nd pass): the spark-submit CLIENT
+  # itself — running as api-sa inside the API pod, NOT the driver pod — creates
+  # AND patches the driver's headless Service (for executor->driver callbacks)
+  # as part of cluster-mode submission (KubernetesClientApplication builds
+  # driver pod + ConfigMap + Service together before the driver process ever
+  # starts). Observed directly: "Failure executing: PATCH at:
+  # .../services/<job>-driver-svc ... cannot patch resource services" when
+  # this rule was initially omitted (the original hypothesis wrongly assumed
+  # only spark-driver-sa touches Services). Without it spark-submit fails and
+  # NO driver pod is ever created, regardless of the pods/configmaps verbs.
+  - apiGroups: [""]
+    resources: ["services"]
+    verbs: ["create", "get", "patch", "delete"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: spark-driver-sa-role
+  namespace: log-analysis
+rules:
+  # Creates/manages its own executor pods; also needs to get its own pod
+  # (Spark reads its own labels/metadata on startup).
+  # deletecollection (Phase 8 A3 dry-run finding): at job shutdown the driver
+  # issues a label-selected (spark-app-selector=...,spark-role=executor)
+  # collection DELETE of its own executor pods/services/configmaps as a batch
+  # cleanup step. Observed directly: WITHOUT this verb the job still succeeds
+  # (this is caught by Spark as a non-fatal "tryLogNonFatalError", same
+  # pattern as the pre-existing PVC deletecollection finding from Phase 4) but
+  # the cleanup silently fails — completed executor pods and the driver's
+  # headless Service were left behind indefinitely (confirmed: 2 Completed
+  # executor pods + 1 orphaned -driver-svc Service survived a real job run
+  # before this verb was added). This is a real regression vs. the old shared
+  # Role, not just noise, since nothing else reaps executor pods/services
+  # (driver-cleanup-cronjob.yaml only targets spark-role=driver pods).
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["create", "get", "list", "watch", "delete", "deletecollection"]
+  # Headless Service for executor -> driver callback addressing; deletecollection
+  # - see the pods rule comment above (same finding, same fix).
+  - apiGroups: [""]
+    resources: ["services"]
+    verbs: ["create", "get", "delete", "deletecollection"]
+  # Spark driver may read/update its own submit-time ConfigMap; deletecollection
+  # - see the pods rule comment above (same finding, same fix).
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    verbs: ["create", "get", "delete", "deletecollection"]
+  # deletecollection kept to silence the shutdown ERROR (Phase 4 finding) even
+  # though our PVCs (datasets-pvc/results-pvc) never carry the matching
+  # spark-app-selector label, so nothing is ever actually deleted.
   - apiGroups: [""]
     resources: ["persistentvolumeclaims"]
-    # deletecollection (Phase 4): at shutdown the Spark driver issues a
-    # label-selected collection DELETE of PVCs it owns (spark-app-selector=<id>).
-    # Without this verb the job still succeeds but logs a noisy ERROR
-    # ("cannot deletecollection resource persistentvolumeclaims"). Our PVCs
-    # (datasets-pvc/results-pvc) carry no such label, so they are never matched.
-    verbs: ["get", "list", "watch", "deletecollection"]
+    verbs: ["list", "deletecollection"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
 metadata:
-  name: api-sa-spark-ops
+  name: api-sa-role-binding
   namespace: log-analysis
 subjects:
   - kind: ServiceAccount
@@ -56,13 +123,13 @@ subjects:
     namespace: log-analysis
 roleRef:
   kind: Role
-  name: log-analysis-spark-ops
+  name: api-sa-role
   apiGroup: rbac.authorization.k8s.io
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
 metadata:
-  name: spark-driver-sa-spark-ops
+  name: spark-driver-sa-role-binding
   namespace: log-analysis
 subjects:
   - kind: ServiceAccount
@@ -70,5 +137,5 @@ subjects:
     namespace: log-analysis
 roleRef:
   kind: Role
-  name: log-analysis-spark-ops
+  name: spark-driver-sa-role
   apiGroup: rbac.authorization.k8s.io
