@@ -35,5 +35,5 @@ Planned next manifests (Phase 3+):
 
 - The master node is **tainted** (`node-role.kubernetes.io/control-plane=:NoSchedule`) so executors don't schedule there. The Spark driver has a toleration to still land on master (where the RAM is). See `../../report/anchors/specs.md` for the exact `spark-submit` flags.
 - Pin K3s to `v1.30.x` at install time (`INSTALL_K3S_VERSION=v1.30.6+k3s1`). v1.31 may have Fabric8 client incompatibilities with Spark's Kubernetes submission.
-- PV `capacity` values (20 Gi / 10 Gi) are nominal; the real limit is master's disk (currently 19 GB, 8× dataset already uses most of it). Expand before Phase 6.
+- PV `capacity` values (20 Gi / 10 Gi) are nominal; the real limit is master's disk (38 GB after expansion, ~20 GB free with datasets in place).
 - Both SAs share one Role for now. Tightening to per-SA permissions is a Phase-8 cleanup.

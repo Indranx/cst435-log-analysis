@@ -52,7 +52,7 @@ k3d 3-node cluster inside Docker Desktop on each team member's laptop. Planned s
 - **Worker 2's login user is `k3sworkeradmin2`**, not the originally planned `k3sworker2admin`. Scripts and docs use the name in use.
 - **Install scripts were run by hand during Phase 1 and have not been re-run from their files.** Re-running on a fresh VM was skipped by decision.
 - **VM passwords are kept out of this repo; NOPASSWD sudo is set on all three VMs** (school project). Any process reaching one of these accounts is root; the VM disks contain the passwords and the join token, so share VM folders only with the team.
-- **Master root volume is only 19 GB** (Ubuntu LVM default), not the 40 GB disk spec. 8× dataset at 2.8 GB left ~1 GB free. Expand `ubuntu--vg-ubuntu--lv` before Phase 6.
+- **Master root volume was expanded to 38 GB** on 2026-11-30 (`lvextend -l +100%FREE -r`; Ubuntu's installer only allocates half the disk by default). Workers likely have the same half-size default (not checked or expanded).
 - **VMware's memory reservation** must cover 24 GB of VMs (see `report/anchors/pending.md`).
 - **P4's `.wslconfig`** must cap WSL2 memory at 7 GB before Docker Desktop launches, else WSL2 will grab 8 GB by default and starve the host.
 - **k3d pulls images into its own containerd**, so the Docker Hub images P1 publishes must be public (no authentication).
