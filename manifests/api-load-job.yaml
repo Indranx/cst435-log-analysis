@@ -1,3 +1,15 @@
+# SUPERSEDED (Phase 8): the Locust harness (manifests/locust-deployment.yaml,
+# app/locust/locustfile.py, app/demos/locust_hpa_demo.sh) is now the real HPA
+# demo's load source — a proper tool with a web UI and p95 numbers, not a
+# busybox wget loop. This file is kept, unmodified below this note, only as
+# the exact artifact the archived Phase 7 demo (archive/2026-11-30-phase7-api-hpa.md)
+# used and its screenshots (report/figures/phase7/) were captured against —
+# do not reference it from any new manifest or demo script. If it is ever
+# needed again for a side-by-side comparison, it still works as documented
+# below (including the DNS-resolution finding, which Phase 8's Locust harness
+# independently rediscovered through a different client — see
+# locust-deployment.yaml's comment).
+#
 # In-cluster load generator for the Phase 7 HPA demo. Delete after each run:
 #   kubectl -n log-analysis delete job api-load
 #

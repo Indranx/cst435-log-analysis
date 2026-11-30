@@ -1,0 +1,75 @@
+# Locust load generator Deployment (Phase 8). Replaces the Phase 7 busybox
+# dry-run loader (manifests/api-load-job.yaml) as the HPA demo's load source.
+#
+# Runs in the DEFAULT mode (web UI on :8089, no --headless) so the demo can
+# be driven interactively and recorded live, matching roles.md's "start
+# Locust load test, show HPA counter climbing" video segment. --host points
+# at the API's in-cluster ClusterIP Service on port 80 (api-service.yaml).
+#
+# --host is the literal IP (10.43.102.219), NOT the Service DNS name — this
+# is a real Phase 8 B4 finding, a recurrence of Phase 7's busybox/wget DNS
+# bug through a different client: once locustfile.py sends "Connection:
+# close" per request (v2, see its docstring), every request opens a fresh
+# TCP connection, and a fresh connection means a fresh DNS lookup of the
+# Service name. Measured directly inside the Locust pod: resolving
+# log-analysis-api.log-analysis.svc.cluster.local took ~2000ms on 4 of 5
+# lookups (vs <1ms for an already-cached one) — this alone explains the
+# median/p95 response times (3.8s-12s) observed with the hostname, which
+# made 60 users produce only ~6 RPS instead of driving real load. Using the
+# ClusterIP directly skips DNS entirely while keeping the fix this manifest
+# needs (iptables DNAT per-connection load balancing works identically on an
+# IP as on a hostname — it operates on the destination address, not how the
+# client obtained it). CAVEAT: ClusterIPs are stable only for the Service's
+# lifetime; if log-analysis-api's Service is ever deleted and recreated, this
+# IP must be re-checked (`kubectl -n log-analysis get svc log-analysis-api
+# -o jsonpath='{.spec.clusterIP}'`) and updated here.
+#
+# No ServiceAccount needed — Locust only makes HTTP calls to the API, never
+# touches the Kubernetes API itself (unlike api-sa/spark-driver-sa). Default
+# SA is fine. No PVC mounts (Locust never reads/writes the shared datasets or
+# results directly — all data access is mediated through the API's HTTP
+# surface).
+#
+# CPU request kept small (100m) so the Locust pod itself doesn't compete with
+# API replicas for worker CPU during the demo (Phase 7 note: don't
+# run load demos during a Spark job; same reasoning applies to Locust's own
+# footprint vs. the API pods it's trying to load).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: log-locust
+  namespace: log-analysis
+  labels:
+    app: log-locust
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: log-locust
+  template:
+    metadata:
+      labels:
+        app: log-locust
+    spec:
+      containers:
+        - name: locust
+          image: indranx/log-locust:v2
+          args:
+            - "--host"
+            - "http://10.43.102.219"
+          ports:
+            - containerPort: 8089
+              name: web-ui
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 300m
+              memory: 256Mi
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 8089
+            initialDelaySeconds: 5
+            periodSeconds: 10

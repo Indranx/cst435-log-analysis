@@ -1,0 +1,26 @@
+# NodePort for host-side access to the Locust web UI (same pattern as
+# api-nodeport.yaml for the API). Fixed nodePort 30081 (next free slot after
+# the API's 30080, both in the valid 30000-32767 range) so the demo script
+# and report commands don't need to look up an assigned port each time.
+#
+# Reachable at http://192.168.50.10:30081 PROVIDED the VMware LAN Segment
+# allows host->VM NodePort traffic for this port the same way it does (or
+# doesn't) for 30080 — the project notes' existing note says 30080 is NOT reachable
+# directly from the Windows host (VM network is host-internal only). Step B3
+# verifies this empirically for 30081 rather than assuming it inherits 30080's
+# behavior; if unreachable, the demo script documents the SSH tunnel fallback
+# (ssh -L 8089:localhost:30081 k3s-master, then browse localhost:8089 on the
+# host) instead.
+apiVersion: v1
+kind: Service
+metadata:
+  name: log-locust-nodeport
+  namespace: log-analysis
+spec:
+  type: NodePort
+  selector:
+    app: log-locust
+  ports:
+    - port: 8089
+      targetPort: 8089
+      nodePort: 30081

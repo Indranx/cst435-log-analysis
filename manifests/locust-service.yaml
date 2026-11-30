@@ -1,0 +1,18 @@
+# ClusterIP for the Locust web UI — the stable in-cluster address (mirrors
+# api-service.yaml's pattern). Not strictly needed for the demo (the UI is
+# only ever accessed by a human via the NodePort or an SSH tunnel, never by
+# another in-cluster pod), but kept for consistency and so `kubectl exec`
+# debugging / a future headless controller has a stable name to hit.
+apiVersion: v1
+kind: Service
+metadata:
+  name: log-locust
+  namespace: log-analysis
+spec:
+  type: ClusterIP
+  selector:
+    app: log-locust
+  ports:
+    - port: 8089
+      targetPort: 8089
+      name: web-ui

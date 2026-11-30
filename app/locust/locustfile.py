@@ -16,6 +16,17 @@ the project notes' note on this same caveat for the Phase 7 artifact this replac
 
 --host is supplied at runtime (locust-deployment.yaml), not hardcoded here, so
 the same image works against the in-cluster Service DNS name without a rebuild.
+
+v2 finding (Phase 8 B4 dry-run): a ClusterIP Service load-balances per TCP
+CONNECTION (iptables picks a backend pod when the connection opens), not per
+HTTP request. requests.Session (what HttpUser uses) keeps a connection alive
+and reuses it, so most simulated users stayed pinned to whichever single pod
+existed when their connection first opened — observed directly: one pod
+carried ~392m CPU while the other two sat near idle (~2m) during a real HPA
+scale-up. Fix: send "Connection: close" on every request so each one opens a
+fresh connection and gets re-load-balanced. Trade-off: Locust's reported RPS
+drops a bit per user (every request pays a fresh handshake) - that's the
+realistic per-request-balanced picture, not a loss of correctness.
 """
 
 from locust import HttpUser, task, between
@@ -34,4 +45,12 @@ class ApiResultsUser(HttpUser):
 
     @task
     def get_results_summary(self):
-        self.client.get(f"/results/{LOAD_TARGET_JOB_ID}?format=summary")
+        # Connection: close (v2 fix, see module docstring) - forces a fresh
+        # TCP connection per request so Kubernetes' per-connection load
+        # balancing actually spreads requests across all current API pods,
+        # including ones HPA just added, instead of pinning to whichever pod
+        # existed when a kept-alive connection first opened.
+        self.client.get(
+            f"/results/{LOAD_TARGET_JOB_ID}?format=summary",
+            headers={"Connection": "close"},
+        )

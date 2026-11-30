@@ -3,6 +3,13 @@
 # log-api, Locust has no reason to share the apache/spark base (it never talks
 # to spark-submit; it only sends HTTP requests to the API). Locust 2.46.1
 # requires Python >=3.10, so 3.11 is a safe choice (tech-stack.md).
+# v2 (Phase 8): locustfile.py now sends "Connection: close" per request — a
+# real B4 dry-run finding, not cosmetic: a ClusterIP Service load-balances
+# per TCP connection, and requests.Session's keep-alive was pinning most
+# simulated users to whichever single API pod existed when their connection
+# first opened, so CPU landed almost entirely on one pod instead of spreading
+# across the replicas HPA added. See locustfile.py's docstring for the full
+# finding. requirements.txt unchanged (locust==2.46.1).
 #
 # Build context is the repo root (coding/):
 #   docker build -t <user>/log-locust:v1 -f docker/locust/Dockerfile .
