@@ -1,0 +1,30 @@
+# Horizontal Pod Autoscaler for the FastAPI service (Phase 7).
+# Target: Deployment/log-analysis-api. Min 1 / max 3 replicas, 60% average CPU
+# utilization (report/anchors/specs.md § HPA configuration).
+#
+# Utilization is measured against the container's CPU REQUEST (200m in
+# api-deployment.yaml), so the scale-up trigger is ~120m average per pod.
+# Defaults for scaling behaviour are kept (no overrides) on purpose: the report
+# describes stock Kubernetes behaviour.
+#
+# Once this HPA exists it owns the replica count. Re-applying api-deployment.yaml
+# resets spec.replicas to its value there (1, the floor); HPA then rescales.
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: api-hpa
+  namespace: log-analysis
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: log-analysis-api
+  minReplicas: 1
+  maxReplicas: 3
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 60

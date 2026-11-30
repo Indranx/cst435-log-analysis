@@ -1,0 +1,83 @@
+# In-cluster load generator for the Phase 7 HPA demo. Delete after each run:
+#   kubectl -n log-analysis delete job api-load
+#
+# Load target: GET /results/<job_id>?format=summary against an existing Phase 6
+# job. That path reads Parquet inside the API pod, so the CPU cost lands on the
+# API, and it submits no Spark work. POST /jobs is deliberately NOT used: it would
+# load the Spark workers instead of the API.
+#
+# Each pod runs LOOPS concurrent wget loops. PARALLELISM pods run at once.
+# activeDeadlineSeconds is a safety stop so a forgotten Job cannot run forever.
+# No `completions:` — the loader never exits on its own (infinite loop), so a
+# completions count the pods will never reach was misleading; the Job only
+# ever stops via activeDeadlineSeconds or manual delete.
+#
+# Loader CPU limit must NOT be tight: busybox wget forks a new process per
+# request. Raised to 1 core per pod so the loader's own CPU is not the
+# bottleneck; the API's CPU is what the demo measures.
+#
+# IMPORTANT — resolve the Service IP ONCE, don't let wget resolve the hostname
+# on every request: busybox 1.36's wget takes ~1.5s per request when given the
+# Service's DNS name directly (confirmed by measurement: 30 requests by name =
+# 45s; 30 requests by ClusterIP, or 30 plain `nslookup`s, = <1s). The ~1.5s is
+# inside wget's own resolver path specifically (not CoreDNS, not the API) —
+# a plain `nslookup` of the same name is fast. At that rate the aggregate
+# request rate across all loops/pods never got close to the API's CPU
+# threshold, no matter how much parallelism or CPU headroom was given to the
+# loader pods — this was the actual root cause of two failed dry runs before
+# it was found. The script below resolves the name once via `nslookup` (fast)
+# and reuses that IP for every request, instead of hardcoding the ClusterIP
+# (which would break if the Service were ever deleted and recreated).
+#
+# Image: busybox:1.36 (third-party, pinned tag; same precedent as alpine/k8s:1.30.6).
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: api-load
+  namespace: log-analysis
+  labels:
+    app: api-load
+spec:
+  parallelism: 4
+  backoffLimit: 0
+  activeDeadlineSeconds: 420
+  ttlSecondsAfterFinished: 300
+  template:
+    metadata:
+      labels:
+        app: api-load
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: load
+          image: busybox:1.36
+          command:
+            - sh
+            - -c
+            - |
+              HOST="log-analysis-api.log-analysis.svc.cluster.local"
+              IP=""
+              for attempt in 1 2 3 4 5; do
+                IP=$(nslookup "$HOST" 2>/dev/null | grep '^Address: ' | tail -1 | awk '{print $2}')
+                [ -n "$IP" ] && break
+                sleep 2
+              done
+              if [ -z "$IP" ]; then
+                echo "FATAL: could not resolve $HOST" >&2
+                exit 1
+              fi
+              echo "resolved $HOST -> $IP"
+              URL="http://$IP/results/log-analysis-f7cb0a8a1b?format=summary"
+              i=0
+              while [ $i -lt 8 ]; do
+                ( while true; do wget -q -O /dev/null "$URL"; done ) &
+                i=$((i+1))
+              done
+              wait
+          resources:
+            requests:
+              cpu: 100m
+              memory: 32Mi
+            limits:
+              cpu: "1"
+              memory: 64Mi
