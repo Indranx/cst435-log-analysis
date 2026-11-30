@@ -1,0 +1,78 @@
+# NFS-backed PV/PVC pairs for the two shares exported by the master VM.
+# Server: 192.168.50.10 (k3s-master on the LAN Segment).
+# Paths already exist and are owned by UID 185 on the server (see refs/infra.md).
+#
+# storageClassName: "" prevents the default StorageClass from trying to provision anything.
+# Access mode is ReadWriteMany so multiple pods can read/write concurrently (dataset + results).
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: datasets-pv
+  labels:
+    share: datasets
+spec:
+  capacity:
+    storage: 20Gi
+  accessModes:
+    - ReadWriteMany
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: ""
+  mountOptions:
+    - nfsvers=4
+    - hard
+    - nconnect=4
+  nfs:
+    server: 192.168.50.10
+    path: /shared/datasets
+    # Enforce read-only at the pod volumeMount level (not here) so the PVC's
+    # ReadWriteMany accessMode binds cleanly; dataset consumers mount readOnly: true.
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: datasets-pvc
+  namespace: log-analysis
+spec:
+  accessModes:
+    - ReadWriteMany
+  storageClassName: ""
+  resources:
+    requests:
+      storage: 20Gi
+  volumeName: datasets-pv
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: results-pv
+  labels:
+    share: results
+spec:
+  capacity:
+    storage: 10Gi
+  accessModes:
+    - ReadWriteMany
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: ""
+  mountOptions:
+    - nfsvers=4
+    - hard
+    - nconnect=4
+  nfs:
+    server: 192.168.50.10
+    path: /shared/results
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: results-pvc
+  namespace: log-analysis
+spec:
+  accessModes:
+    - ReadWriteMany
+  storageClassName: ""
+  resources:
+    requests:
+      storage: 10Gi
+  volumeName: results-pv

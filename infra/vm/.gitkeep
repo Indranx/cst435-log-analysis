@@ -1,0 +1,5 @@
+# VM bootstrap scripts for P1's canonical 3-VM cluster:
+# - install-k3s-master.sh (K3s server, control plane)
+# - install-k3s-worker.sh (K3s agent, joins master)
+# - install-nfs-server.sh (NFS server on master VM)
+# - install-nfs-client.sh (NFS client on worker VMs)

@@ -1,0 +1,56 @@
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+venv/
+.venv/
+env/
+build/
+dist/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Datasets (too large for git; downloaded + replicated on demand)
+data/original/
+data/replicated_2x/
+data/replicated_4x/
+data/replicated_8x/
+data/*.log
+data/*.gz
+
+# Benchmark raw outputs (regenerated per run)
+benchmarks/results/*.csv
+benchmarks/results/*.json
+benchmarks/results/raw/
+
+# Kubernetes / local tools
+kubeconfig
+*.kubeconfig
+
+# VM credentials and K3s join token (never commit)
+infra/vm/credentials.local.md
+infra/vm/node-token*
+
+# Editor
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+
+# OS
+*~
+
+# Docker build artifacts
+*.tar

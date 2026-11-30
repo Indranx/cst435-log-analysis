@@ -1,0 +1,4 @@
+# k3d bootstrap scripts for team-member laptops:
+# - bootstrap.sh (creates the 3-node k3d cluster, applies manifests, pulls images)
+# - k3d-config.yaml (cluster topology: 1 server + 2 agents)
+# - teardown.sh (cleanly removes the cluster)

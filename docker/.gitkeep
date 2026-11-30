@@ -1,0 +1,1 @@
+# Dockerfiles land here in subfolders: spark/Dockerfile, api/Dockerfile, locust/Dockerfile. Populated from Phase 2 (29 Nov 2026+).

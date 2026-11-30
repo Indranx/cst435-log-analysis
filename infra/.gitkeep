@@ -1,0 +1,1 @@
+# Bootstrap scripts land here in subfolders: vm/ (P1's 3-VM K3s cluster) and k3d/ (team laptops). See refs/infra.md.

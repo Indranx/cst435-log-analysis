@@ -1,0 +1,4 @@
+# Pinned to match the Spark base image (apache/spark:3.5.3-python3).
+# Bumping Spark or PySpark requires bumping both; see tech-stack.md.
+pyspark==3.5.3
+pyarrow==17.0.0

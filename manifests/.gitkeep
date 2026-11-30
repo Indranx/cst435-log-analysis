@@ -1,0 +1,1 @@
+# Kubernetes YAML manifests land here (namespace, nfs-pv, spark-rbac, api-deployment, api-service, api-hpa, metrics-server). See refs/kubernetes.md.

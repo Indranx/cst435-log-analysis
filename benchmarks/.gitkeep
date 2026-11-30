@@ -1,0 +1,1 @@
+# Benchmark harness lands here in subfolders: harness/ (run scripts) and results/ (raw CSV/JSON, gitignored). See refs/benchmarks.md.

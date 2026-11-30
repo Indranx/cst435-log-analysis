@@ -1,0 +1,7 @@
+# Application namespace. All app objects (API, RBAC, PVCs, Spark driver/executor pods) live here.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: log-analysis
+  labels:
+    app.kubernetes.io/part-of: log-analysis

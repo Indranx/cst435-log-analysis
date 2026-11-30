@@ -1,0 +1,68 @@
+# Two ServiceAccounts in log-analysis:
+#   api-sa          - used by the FastAPI pod; creates Spark driver pods via spark-submit
+#   spark-driver-sa - used by the Spark driver; creates executor pods + the driver's headless service
+#
+# Both share one Role spec (log-analysis-spark-ops) for simplicity. Tightening to per-SA
+# permissions is a later cleanup; see the project notes, Phase 2 entry when that happens.
+#
+# Verbs cover what Spark-on-K8s needs:
+#   - pods: create/get/list/watch/delete + pods/log (fetch driver logs), pods/exec (debug)
+#   - configmaps: create/get/list/watch/delete (Spark writes submit-time configs)
+#   - services: create/get/list/watch/delete (headless driver service for executor callbacks)
+#   - persistentvolumeclaims: get/list/watch (mount datasets/results)
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: api-sa
+  namespace: log-analysis
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: spark-driver-sa
+  namespace: log-analysis
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: log-analysis-spark-ops
+  namespace: log-analysis
+rules:
+  - apiGroups: [""]
+    resources: ["pods", "configmaps", "services"]
+    verbs: ["create", "get", "list", "watch", "delete", "deletecollection", "patch"]
+  - apiGroups: [""]
+    resources: ["pods/log", "pods/exec", "pods/status"]
+    verbs: ["get", "list", "watch", "create"]
+  - apiGroups: [""]
+    resources: ["persistentvolumeclaims"]
+    verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: api-sa-spark-ops
+  namespace: log-analysis
+subjects:
+  - kind: ServiceAccount
+    name: api-sa
+    namespace: log-analysis
+roleRef:
+  kind: Role
+  name: log-analysis-spark-ops
+  apiGroup: rbac.authorization.k8s.io
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: spark-driver-sa-spark-ops
+  namespace: log-analysis
+subjects:
+  - kind: ServiceAccount
+    name: spark-driver-sa
+    namespace: log-analysis
+roleRef:
+  kind: Role
+  name: log-analysis-spark-ops
+  apiGroup: rbac.authorization.k8s.io

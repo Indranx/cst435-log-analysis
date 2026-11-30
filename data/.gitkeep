@@ -1,0 +1,1 @@
+# Dataset management lands here: download.sh (pulls NASA logs), replicate.sh (produces 2x/4x/8x). The actual log files are gitignored.

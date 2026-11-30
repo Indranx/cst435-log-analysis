@@ -1,0 +1,52 @@
+# Short-lived smoke-test pod to confirm both PVCs mount and are read/writable by UID 185.
+# Deletes itself via `restartPolicy: Never` + manual `kubectl delete` after use.
+#
+# Run (on master):
+#   kubectl apply -f manifests/pvc-smoke-test.yaml
+#   kubectl -n log-analysis logs pvc-smoke-test -f
+#   kubectl -n log-analysis delete pod pvc-smoke-test
+#
+# Expected output:
+#   - ls shows 1x.log 2x.log 4x.log 8x.log original/
+#   - write to /mnt/results/smoke.txt succeeds
+apiVersion: v1
+kind: Pod
+metadata:
+  name: pvc-smoke-test
+  namespace: log-analysis
+spec:
+  restartPolicy: Never
+  securityContext:
+    runAsUser: 185
+    runAsGroup: 185
+    fsGroup: 185
+  containers:
+    - name: busybox
+      image: busybox:1.36
+      command:
+        - sh
+        - -c
+        - |
+          set -e
+          echo "--- datasets (read-only) ---"
+          ls -la /mnt/datasets
+          echo
+          echo "--- results write test ---"
+          echo "smoke $(date -u +%FT%TZ)" > /mnt/results/smoke.txt
+          cat /mnt/results/smoke.txt
+          echo
+          echo "OK"
+      volumeMounts:
+        - name: datasets
+          mountPath: /mnt/datasets
+          readOnly: true
+        - name: results
+          mountPath: /mnt/results
+  volumes:
+    - name: datasets
+      persistentVolumeClaim:
+        claimName: datasets-pvc
+        readOnly: true
+    - name: results
+      persistentVolumeClaim:
+        claimName: results-pvc

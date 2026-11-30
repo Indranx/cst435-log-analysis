@@ -1,0 +1,45 @@
+# Tech stack — locked versions
+
+Exact versions used. Changing any of these requires updating this file and the relevant `refs/<domain>.md`. For the "why we chose this technology at all" reasoning, see `../report/anchors/architecture.md`.
+
+## Core
+
+| Layer | Technology | Version |
+|---|---|---|
+| Container runtime (image build + push) | Docker Engine | latest stable (host install) |
+| Image registry | Docker Hub | — |
+| Kubernetes distribution | K3s | v1.30.x (pin at install: `INSTALL_K3S_VERSION=v1.30.6+k3s1`) |
+| Container runtime (in-cluster) | containerd | shipped with K3s |
+| Distributed processing | Apache Spark | 3.5.3 |
+| Spark base image | `apache/spark:3.5.3-python3` | 3.5.3 |
+| Python | 3.11 | — |
+| PySpark (pip, in Spark image) | pyspark | 3.5.3 (must match Spark) |
+| Parquet I/O (pip, in Spark image) | pyarrow | 17.0.0 |
+| REST API framework | FastAPI | latest stable at `pip install` time |
+| API load testing | Locust | latest stable |
+| Shared storage | NFS v4 | kernel-shipped |
+| VM hypervisor (P1 only) | VMware Workstation | latest |
+| VM guest OS | Ubuntu Server | 24.04 LTS |
+| Local cluster for teammates | k3d | latest stable |
+| Local container runtime for teammates | Docker Desktop | latest stable |
+
+## PySpark configuration (locked values)
+
+See `../report/anchors/specs.md` for the full table. Key invariants:
+- `spark.dynamicAllocation.enabled=true`
+- `spark.dynamicAllocation.shuffleTracking.enabled=true` (required on K8s without external shuffle service)
+- `spark.dynamicAllocation.maxExecutors=4` (P1 cluster); `=2` (P4 laptop)
+- `spark.sql.shuffle.partitions=16` (prevents Spark's default 200 from distorting measurements)
+
+## Docker Hub image names
+
+`<dockerhub-user>/log-pyspark:vN`, `<dockerhub-user>/log-api:vN`, `<dockerhub-user>/log-locust:vN`. Never `:latest`.
+
+## What is NOT in the stack (and why)
+
+- **Spark Operator** — adds a second control plane; native `spark-submit` is simpler. See `../report/anchors/decisions.md`.
+- **Hadoop / HDFS** — Spark reads directly from NFS; HDFS on K8s is operationally heavy and adds no analytical benefit at 3 GB scale.
+- **Helm / Kustomize** — single environment; raw YAML is enough.
+- **CI / CD pipeline** — academic scope; manual `docker push` + `kubectl apply` is sufficient.
+- **Prometheus / Grafana** — out of scope; `kubectl top` and Spark UI are enough for benchmark metrics.
+- **Public cloud (AWS/GCP/Azure)** — private cloud via self-hosted K3s satisfies the brief.
