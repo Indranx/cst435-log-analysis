@@ -1,0 +1,24 @@
+# Pod template merged into the Spark driver pod spec via
+# spark.kubernetes.driver.podTemplateFile (see spark_submit.py).
+#
+# WHY THIS FILE EXISTS: vanilla Spark 3.5.3's native Kubernetes submission
+# (no Spark Operator) has NO --conf-based support for pod tolerations —
+# confirmed by decompiling spark-kubernetes_2.12-3.5.3.jar on 2026-11-30
+# (zero references to "toleration" in any class). The
+# spark.kubernetes.driver.tolerations[0].key=... flags that specs.md
+# originally documented are silently ignored; they do nothing. A pod
+# template file is the only supported way to add a toleration.
+#
+# This toleration ALLOWS the driver to be scheduled on the tainted master
+# (node-role.kubernetes.io/control-plane=:NoSchedule). It must be paired
+# with the node selector set via --conf
+# spark.kubernetes.driver.node.selector.node-role.kubernetes.io/control-plane=true
+# (that part IS natively supported) — the toleration alone only lifts the
+# restriction, it doesn't choose the node.
+apiVersion: v1
+kind: Pod
+spec:
+  tolerations:
+    - key: node-role.kubernetes.io/control-plane
+      operator: Exists
+      effect: NoSchedule

@@ -12,7 +12,8 @@ Exact versions used. Changing any of these requires updating this file and the r
 | Container runtime (in-cluster) | containerd | shipped with K3s |
 | Distributed processing | Apache Spark | 3.5.3 |
 | Spark base image | `apache/spark:3.5.3-python3` | 3.5.3 |
-| Python | 3.11 | — |
+| Python (teammate k3d/local tooling) | 3.11 | — |
+| Python (inside `apache/spark:3.5.3-python3`-based images: `log-pyspark`, `log-api`) | **3.8.10** — shipped by the base image, not chosen by us. Confirmed Phase 3 (`docker run --entrypoint python3 ... --version`). Do not use PEP 604 `X \| None` unions or bare `list[str]`/`dict[str,...]` generics (3.9+/3.10+ syntax) in code that runs inside these images. | — |
 | PySpark (pip, in Spark image) | pyspark | 3.5.3 (must match Spark) |
 | Parquet I/O (pip, in Spark image) | pyarrow | 17.0.0 |
 | REST API framework | FastAPI | latest stable at `pip install` time |

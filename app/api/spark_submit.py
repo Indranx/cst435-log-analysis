@@ -33,6 +33,11 @@ SPARK_IMAGE = "indranx/log-pyspark:v1"
 # fails with FileNotFoundError every time, not just in ad-hoc testing.
 SPARK_SUBMIT_BIN = "/opt/spark/bin/spark-submit"
 
+# Baked into the image at this path by docker/api/Dockerfile. See the file
+# itself for why a pod template is required (vanilla Spark has no --conf
+# key for tolerations).
+DRIVER_POD_TEMPLATE = "/opt/api/app/api/pod-templates/driver-template.yaml"
+
 # In-cluster Kubernetes API endpoint (standard DNS name inside any pod).
 K8S_MASTER = "k8s://https://kubernetes.default.svc"
 
@@ -72,10 +77,20 @@ def build_spark_submit_argv(job_id: str, analysis: str, dataset_size: str) -> Li
         "--conf", f"spark.kubernetes.driver.label.job-id={job_id}",
         "--conf", f"spark.kubernetes.driver.label.analysis={analysis}",
         "--conf", f"spark.kubernetes.driver.label.dataset-size={dataset_size}",
-        # Driver toleration — lets the driver land on the tainted master (specs.md).
-        "--conf", "spark.kubernetes.driver.tolerations[0].key=node-role.kubernetes.io/control-plane",
-        "--conf", "spark.kubernetes.driver.tolerations[0].operator=Exists",
-        "--conf", "spark.kubernetes.driver.tolerations[0].effect=NoSchedule",
+        # Driver scheduling onto the tainted master (specs.md intent):
+        # - podTemplateFile supplies the TOLERATION (allows scheduling there).
+        #   Vanilla Spark 3.5.3 has NO --conf key for tolerations at all —
+        #   confirmed by decompiling spark-kubernetes_2.12-3.5.3.jar; the
+        #   `spark.kubernetes.driver.tolerations[0].key=...` flags specs.md
+        #   originally listed are silently ignored. See
+        #   app/api/pod-templates/driver-template.yaml for the full story.
+        # - node.selector supplies the PLACEMENT (actually picks that node).
+        #   This one IS natively supported; without it the toleration alone
+        #   only lifts the restriction and the scheduler is still free to
+        #   put the driver on an untainted worker (observed in Step 7
+        #   testing before this fix — SparkPi landed on k3s-worker-1).
+        "--conf", f"spark.kubernetes.driver.podTemplateFile={DRIVER_POD_TEMPLATE}",
+        "--conf", "spark.kubernetes.driver.node.selector.node-role.kubernetes.io/control-plane=true",
         # Resource + Dynamic Allocation config — locked values from specs.md.
         "--conf", "spark.driver.memory=2g",
         "--conf", "spark.driver.cores=2",

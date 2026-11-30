@@ -1,5 +1,20 @@
 # log-api image.
-# v1 (Phase 3): FastAPI service + spark-submit client.
+# v1 (Phase 3, superseded): FastAPI service + spark-submit client. Driver had
+#   only a toleration for the master's taint, which ALLOWS scheduling there
+#   but doesn't PREFER it — the scheduler put the driver on a worker instead
+#   (observed in Step 7 testing). Do not use v1.
+# v2 (Phase 3, superseded): added spark.kubernetes.driver.node.selector...
+#   for placement, but the toleration itself was set via
+#   --conf spark.kubernetes.driver.tolerations[0].key=... — a config key
+#   vanilla Spark 3.5.3 does not recognize at all (confirmed by decompiling
+#   spark-kubernetes_2.12-3.5.3.jar: zero "toleration" references). Silently
+#   ignored, so the node selector alone left the driver Pending forever
+#   (no untainted node matches the selector, and master's taint was never
+#   actually tolerated). Do not use v2.
+# v3 (Phase 3): toleration now comes from a baked-in pod template file
+#   (app/api/pod-templates/driver-template.yaml), the only mechanism vanilla
+#   Spark-on-K8s actually supports for this. Paired with the node selector,
+#   the driver lands on master as specs.md intends.
 #
 # FROM apache/spark:3.5.3-python3 (not python:3.11-slim) — see the sprint plan
 # Step 2 decision: sharing the base with log-pyspark guarantees the spark-submit
@@ -22,6 +37,9 @@ RUN pip install --no-cache-dir -r /tmp/requirements.txt \
 
 # Preserve the app/api/ package structure (main.py uses relative imports:
 # `from . import k8s, spark_submit`) so uvicorn can load it as a module.
+# pod-templates/ comes along under the same COPY, ending up readable by
+# spark-submit at /opt/api/app/api/pod-templates/driver-template.yaml
+# (see spark_submit.py's DRIVER_POD_TEMPLATE constant).
 WORKDIR /opt/api
 COPY app/api/ /opt/api/app/api/
 RUN touch /opt/api/app/__init__.py

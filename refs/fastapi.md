@@ -1,27 +1,40 @@
 # fastapi — current state
 
 **Owns:** FastAPI service endpoints, `spark-submit` subprocess wrapper, Kubernetes RBAC for job submission, HPA target.
-**Key files:** `../app/api/` (not yet created), `../docker/api/Dockerfile`, `../manifests/api-*.yaml`, `../manifests/spark-rbac.yaml`.
+**Key files:** `../app/api/{main.py,spark_submit.py,k8s.py,pod-templates/driver-template.yaml}`, `../docker/api/{Dockerfile,requirements.txt}`, `../manifests/api-{deployment,service,nodeport}.yaml`, `../manifests/spark-rbac.yaml`.
 
 ## How it works now
 
-**Not yet implemented.** Scaffold only.
+**Phase 3 done and verified end-to-end.** Image `indranx/log-api:v3`, deployed as `log-analysis-api` in the `log-analysis` namespace.
 
-Planned shape:
-- `POST /jobs` — accepts `{analysis, dataset_size}`, shells out to `spark-submit`, returns `{job_id}` where job_id is the driver pod name.
-- `GET /jobs/{job_id}` — polls the Kubernetes API for the driver pod's phase (Running/Succeeded/Failed).
-- `GET /results/{job_id}` — reads the Parquet result from NFS, returns a JSON summary.
-- `GET /results/{job_id}?format=summary` — does the aggregation work that drives the HPA load (re-reads Parquet, computes top-N or percentile on demand). This is the endpoint Locust hits.
+- `POST /jobs {analysis, dataset_size}` — builds a job id (`log-analysis-<hex10>`), fires `spark-submit` as a non-blocking async subprocess (`spark_submit.py`), returns `{job_id}` with `202 Accepted` immediately. Currently always runs the **SparkPi placeholder** (`org.apache.spark.examples.SparkPi`, baked into the `apache/spark:3.5.3-python3` base) regardless of `analysis`/`dataset_size` — those two fields are accepted and recorded as driver pod labels now so the request/response contract won't change when Phase 6 swaps in real `jobs/<analysis>.py` entry points.
+- `GET /jobs/{job_id}` — polls the Kubernetes API (`k8s.py`, in-cluster client via `api-sa`'s token) for the driver pod's phase + node + failure reason. A pod that doesn't exist yet (spark-submit hasn't created it) maps to `{"phase":"Submitted"}`, not a bare 404 — see Contracts below.
+- `GET /healthz` — liveness/readiness probe target. Returns `{"status":"ok"}`.
+- `GET /results/{job_id}` / `?format=summary` — **stubbed, returns `501 Not Implemented`** with a message pointing to Phase 6/7. Deliberate, not a silent gap — needs a real analysis job writing Parquet to NFS before there's anything to read back.
 
 ## Contracts / invariants
 
-- **API pods are stateless.** No in-memory job registry; all state lives in Kubernetes labels on driver pods or in NFS files.
-- **CPU `requests` must be set on the API container.** Without them, HPA cannot compute utilization.
-- **The API ServiceAccount has `edit` role in the `log-analysis` namespace** and nothing more. Minimum needed to create Spark driver pods.
-- **`/results/{job_id}?format=summary` must do real aggregation work.** A CPU-burner would scale under HPA but wouldn't represent production load.
+- **API pods are stateless.** No in-memory job registry; the driver pod itself (found by the name we control via `spark.kubernetes.driver.pod.name`) is the job record.
+- **CPU `requests` are set on the API container** (`api-deployment.yaml`: 200m request / 500m limit). Required for Phase 7's HPA to compute utilization.
+- **The API ServiceAccount (`api-sa`) has the shared `log-analysis-spark-ops` Role** — create/get/list/watch/delete on pods, configmaps, services; read on PVCs. Nothing more. Tightening to per-SA permissions is a Phase-8 cleanup (unchanged from Phase 2).
+- **`GET /jobs/{id}` never bare-404s for "not yet created."** Pod-not-found maps to `{"phase":"Submitted"}` — spark-submit can take 10-20s to create the driver pod, and that is a normal, visible lifecycle stage, not an error. A true 404 would only mean the `job_id` was never a real submission.
+- **`spark-submit` runs via `asyncio.create_subprocess_exec`**, never `subprocess.run` — a slow submit handshake (JVM bootstrap, ~10-20s) must not block the event loop / serialize other API requests. The subprocess is drained by a background `asyncio.create_task`, not awaited inline, because cluster-mode `spark-submit`'s own client process exits once the driver pod is accepted — it does NOT stay alive for the job's duration.
+- **`spark-submit` is called by absolute path** (`/opt/spark/bin/spark-submit`), never the bare command name — `/opt/spark/bin` is not on `PATH` in the `apache/spark:3.5.3-python3` base image, and `asyncio.create_subprocess_exec` does no shell-style PATH lookup.
+- **`/results/{job_id}?format=summary` must do real aggregation work** once implemented (Phase 6/7). A CPU-burner would scale under HPA but wouldn't represent production load.
+
+## Driver scheduling onto the tainted master — the real mechanism
+
+`specs.md`'s original "driver toleration" `--conf` flags (`spark.kubernetes.driver.tolerations[0].key=...` etc.) **do not exist as real Spark configuration** — confirmed by decompiling `spark-kubernetes_2.12-3.5.3.jar` and finding zero "toleration" references in any class. Vanilla Spark-on-Kubernetes (no Spark Operator) has no `--conf`-based way to set pod tolerations at all; those flags were silently ignored.
+
+Correct mechanism, now in `spark_submit.py`:
+- **Toleration** comes from a pod template file baked into the image at `app/api/pod-templates/driver-template.yaml`, referenced via `--conf spark.kubernetes.driver.podTemplateFile=/opt/api/app/api/pod-templates/driver-template.yaml`. This is the only mechanism vanilla Spark actually supports for this.
+- **Placement** comes from `--conf spark.kubernetes.driver.node.selector.node-role.kubernetes.io/control-plane=true` — this one IS a real, natively-supported Spark config. On its own (without the toleration) the driver sits `Pending` forever (`didn't match node affinity/selector` + `untolerated taint`, simultaneously, since the taint is never actually tolerated).
+- Both are required together. Toleration alone (no selector) lets the scheduler put the driver anywhere including untainted workers — it's a permission, not a preference.
 
 ## Known issues / watch items
 
-- `spark-submit` as a subprocess can block; use `asyncio.create_subprocess_exec` to avoid serializing API requests.
-- Driver pod creation can take 10-20 s. Return the job ID immediately; polling is the client's job.
-- If the driver pod fails to schedule (e.g. no resource), the API should surface that as a visible job status, not a silent timeout.
+- `report/anchors/specs.md`'s "Spark runtime configuration" table still lists the non-functional toleration flags as if they worked — flagged for a report-side correction, not yet made (report/anchors is maintained separately).
+- Driver pod creation can take 10-20s. The client is expected to poll; see the "never bare-404s" contract above.
+- Completed driver pods are **not auto-deleted** by Spark (only executors are released on success). Accumulate over repeated testing; clean up manually (`kubectl delete pod`) or add a TTL/cleanup policy before heavy benchmark runs (Phase 9).
+- `indranx/log-api:v1` and `:v2` remain pushed to Docker Hub but are superseded/buggy — do not reference them from any manifest. `v3` is current.
+- If the driver pod fails to schedule (e.g. no resource), `GET /jobs/{id}`'s `reason`/`message` fields surface the pod condition / container waiting reason — verified working via the `k8s.py` `get_driver_pod_detail` logic, not yet exercised by an actual scheduling failure in testing.

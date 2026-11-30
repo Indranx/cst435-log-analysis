@@ -34,7 +34,7 @@ spec:
         fsGroup: 185
       containers:
         - name: api
-          image: indranx/log-api:v1
+          image: indranx/log-api:v3
           ports:
             - containerPort: 8000
           resources:

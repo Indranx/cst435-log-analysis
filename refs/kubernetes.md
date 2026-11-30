@@ -5,7 +5,7 @@
 
 ## How it works now
 
-**Phase 1 (cluster base) + Phase 2 (namespace, NFS PV/PVC, RBAC, Metrics Server pin) done.**
+**Phase 1 (cluster base) + Phase 2 (namespace, NFS PV/PVC, RBAC, Metrics Server pin) + Phase 3 (API deployment) done.**
 
 Applied manifests in `log-analysis`:
 - `namespace.yaml` — `log-analysis`
@@ -15,9 +15,11 @@ Applied manifests in `log-analysis`:
 
 Metrics Server is applied by `../manifests/install-metrics-server.sh` at pinned version `v0.7.2`, patched with `--kubelet-insecure-tls`. `kubectl top nodes` returns values.
 
-Planned next manifests (Phase 3+):
-- `api-deployment.yaml` — FastAPI Deployment (uses `api-sa`, mounts both PVCs)
-- `api-service.yaml` — ClusterIP service for the API
+- `api-deployment.yaml` — FastAPI Deployment, 1 replica, `serviceAccountName: api-sa`, image `indranx/log-api:v3`, mounts `datasets-pvc` (ro) + `results-pvc` (rw), CPU requests 200m / limits 500m, `/healthz` readiness+liveness probes.
+- `api-service.yaml` — ClusterIP `log-analysis-api` :80 → :8000, for in-cluster callers and the future HPA.
+- `api-nodeport.yaml` — NodePort `log-analysis-api-nodeport`, fixed port 30080, for host-side `curl`/Locust access.
+
+Planned next manifest (Phase 7):
 - `api-hpa.yaml` — HorizontalPodAutoscaler (min 1 / max 3, 60% CPU)
 
 ## Contracts / invariants
@@ -33,7 +35,7 @@ Planned next manifests (Phase 3+):
 
 ## Known issues / watch items
 
-- The master node is **tainted** (`node-role.kubernetes.io/control-plane=:NoSchedule`) so executors don't schedule there. The Spark driver has a toleration to still land on master (where the RAM is). See `../../report/anchors/specs.md` for the exact `spark-submit` flags.
+- The master node is **tainted** (`node-role.kubernetes.io/control-plane=:NoSchedule`) so executors don't schedule there. **Correction (Phase 3):** `../../report/anchors/specs.md`'s driver-toleration `--conf` flags (`spark.kubernetes.driver.tolerations[*]`) are not real Spark configuration — confirmed by decompiling the Spark K8s jar; they were silently ignored. The driver actually lands on master via a baked-in pod template file (the only mechanism vanilla Spark supports for tolerations) PLUS a node selector (`spark.kubernetes.driver.node.selector.node-role.kubernetes.io/control-plane=true`, which IS real). See `refs/fastapi.md` → "Driver scheduling onto the tainted master" for the full story and exact mechanism. `specs.md` itself still needs a report-side correction (flagged to user, not yet applied).
 - Pin K3s to `v1.30.x` at install time (`INSTALL_K3S_VERSION=v1.30.6+k3s1`). v1.31 may have Fabric8 client incompatibilities with Spark's Kubernetes submission.
 - PV `capacity` values (20 Gi / 10 Gi) are nominal; the real limit is master's disk (38 GB after expansion, ~20 GB free with datasets in place).
 - Both SAs share one Role for now. Tightening to per-SA permissions is a Phase-8 cleanup.
