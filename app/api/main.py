@@ -2,7 +2,7 @@
 FastAPI service — Phase 3 skeleton.
 
 Endpoints (see refs/fastapi.md for the full contract):
-  POST /jobs              -> submit a Spark job (SparkPi placeholder for now), returns {job_id}
+  POST /jobs              -> submit a Spark job (sparkpi | status_codes), returns {job_id}
   GET  /jobs/{job_id}     -> poll driver pod status via the Kubernetes API
   GET  /healthz           -> liveness/readiness probe target
   GET  /results/{job_id}  -> 501 Not Implemented (deferred to Phase 6: needs real
@@ -23,7 +23,7 @@ from . import k8s, spark_submit
 # teammate k3d/local tooling, not this runtime — flagged for correction at
 # sprint close). No PEP 604 `X | None` unions below; use typing.Optional.
 
-app = FastAPI(title="log-analysis-api", version="0.3.0")
+app = FastAPI(title="log-analysis-api", version="0.4.0")
 
 
 class JobRequest(BaseModel):
@@ -56,6 +56,18 @@ async def create_job(request: JobRequest) -> JobSubmitResponse:
     background (see spark_submit.py) and the driver pod can take 10-20s to
     appear. The client is expected to poll GET /jobs/{job_id}.
     """
+    if request.analysis not in spark_submit.SUPPORTED_ANALYSES:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Unsupported analysis '{request.analysis}'. "
+                   f"Supported: {spark_submit.SUPPORTED_ANALYSES}",
+        )
+    if request.dataset_size not in spark_submit.SUPPORTED_DATASET_SIZES:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Unsupported dataset_size '{request.dataset_size}'. "
+                   f"Supported: {spark_submit.SUPPORTED_DATASET_SIZES}",
+        )
     job_id = spark_submit.new_job_id()
     await spark_submit.submit_job(
         job_id=job_id,

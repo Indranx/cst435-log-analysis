@@ -5,12 +5,12 @@
 
 ## How it works now
 
-**Phase 3 done and verified end-to-end.** Image `indranx/log-api:v3`, deployed as `log-analysis-api` in the `log-analysis` namespace.
+**Phase 3 + 4 done and verified end-to-end.** Image `indranx/log-api:v4`, deployed as `log-analysis-api` in the `log-analysis` namespace.
 
-- `POST /jobs {analysis, dataset_size}` — builds a job id (`log-analysis-<hex10>`), fires `spark-submit` as a non-blocking async subprocess (`spark_submit.py`), returns `{job_id}` with `202 Accepted` immediately. Currently always runs the **SparkPi placeholder** (`org.apache.spark.examples.SparkPi`, baked into the `apache/spark:3.5.3-python3` base) regardless of `analysis`/`dataset_size` — those two fields are accepted and recorded as driver pod labels now so the request/response contract won't change when Phase 6 swaps in real `jobs/<analysis>.py` entry points.
+- `POST /jobs {analysis, dataset_size}` — builds a job id (`log-analysis-<hex10>`), fires `spark-submit` as a non-blocking async subprocess (`spark_submit.py`), returns `{job_id}` with `202 Accepted` immediately. **Validates first:** `analysis` must be in `SUPPORTED_ANALYSES` (`sparkpi`, `status_codes`) and `dataset_size` in `1x|2x|4x|8x`, else `400` listing the allowed values. `sparkpi` runs the Phase 3 SparkPi placeholder (kept as a smoke-test path); `status_codes` runs `local:///opt/spark/app/jobs/status_codes.py` from `log-pyspark:v2` against `file:///shared/datasets/<size>.log`, output `file:///shared/results`. `analysis`/`dataset_size` are also recorded as driver pod labels (Phase 5 `/results` will read the `analysis` label to find the Parquet dir). Adding an analysis = add it to `PYSPARK_ANALYSES` in `spark_submit.py`.
 - `GET /jobs/{job_id}` — polls the Kubernetes API (`k8s.py`, in-cluster client via `api-sa`'s token) for the driver pod's phase + node + failure reason. A pod that doesn't exist yet (spark-submit hasn't created it) maps to `{"phase":"Submitted"}`, not a bare 404 — see Contracts below.
 - `GET /healthz` — liveness/readiness probe target. Returns `{"status":"ok"}`.
-- `GET /results/{job_id}` / `?format=summary` — **stubbed, returns `501 Not Implemented`** with a message pointing to Phase 6/7. Deliberate, not a silent gap — needs a real analysis job writing Parquet to NFS before there's anything to read back.
+- `GET /results/{job_id}` / `?format=summary` — **stubbed, returns `501 Not Implemented`** with a message pointing to Phase 5. Deliberate, not a silent gap — needs a real analysis job writing Parquet to NFS before there's anything to read back.
 
 ## Contracts / invariants
 
@@ -19,6 +19,9 @@
 - **The API ServiceAccount (`api-sa`) has the shared `log-analysis-spark-ops` Role** — create/get/list/watch/delete on pods, configmaps, services; read on PVCs. Nothing more. Tightening to per-SA permissions is a Phase-8 cleanup (unchanged from Phase 2).
 - **`GET /jobs/{id}` never bare-404s for "not yet created."** Pod-not-found maps to `{"phase":"Submitted"}` — spark-submit can take 10-20s to create the driver pod, and that is a normal, visible lifecycle stage, not an error. A true 404 would only mean the `job_id` was never a real submission.
 - **`spark-submit` runs via `asyncio.create_subprocess_exec`**, never `subprocess.run` — a slow submit handshake (JVM bootstrap, ~10-20s) must not block the event loop / serialize other API requests. The subprocess is drained by a background `asyncio.create_task`, not awaited inline, because cluster-mode `spark-submit`'s own client process exits once the driver pod is accepted — it does NOT stay alive for the job's duration.
+- **`spark_submit.py` is baked into the API image** — any change to it needs a `log-api` rebuild/bump (Phase 4: v3→v4), unlike the Spark job code which lives in `log-pyspark`.
+- **Driver AND executors mount both PVCs** via `spark.kubernetes.{driver,executor}.volumes.persistentVolumeClaim.{datasets,results}.*` (`_volume_confs()`): `datasets-pvc` → `/shared/datasets` read-only, `results-pvc` → `/shared/results` read-write. Executors read the data, so mounting only the driver silently breaks real jobs.
+- **Spark image is `indranx/log-pyspark:v2`** (`SPARK_IMAGE` constant) for driver + executors; the API's own image is only the `spark-submit` client.
 - **`spark-submit` is called by absolute path** (`/opt/spark/bin/spark-submit`), never the bare command name — `/opt/spark/bin` is not on `PATH` in the `apache/spark:3.5.3-python3` base image, and `asyncio.create_subprocess_exec` does no shell-style PATH lookup.
 - **`/results/{job_id}?format=summary` must do real aggregation work** once implemented (Phase 6/7). A CPU-burner would scale under HPA but wouldn't represent production load.
 

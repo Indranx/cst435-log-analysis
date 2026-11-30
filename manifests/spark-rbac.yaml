@@ -9,7 +9,8 @@
 #   - pods: create/get/list/watch/delete + pods/log (fetch driver logs), pods/exec (debug)
 #   - configmaps: create/get/list/watch/delete (Spark writes submit-time configs)
 #   - services: create/get/list/watch/delete (headless driver service for executor callbacks)
-#   - persistentvolumeclaims: get/list/watch (mount datasets/results)
+#   - persistentvolumeclaims: get/list/watch (mount datasets/results) + deletecollection
+#     (driver shutdown cleanup of Spark-labelled PVCs; see rule comment below)
 ---
 apiVersion: v1
 kind: ServiceAccount
@@ -37,7 +38,12 @@ rules:
     verbs: ["get", "list", "watch", "create"]
   - apiGroups: [""]
     resources: ["persistentvolumeclaims"]
-    verbs: ["get", "list", "watch"]
+    # deletecollection (Phase 4): at shutdown the Spark driver issues a
+    # label-selected collection DELETE of PVCs it owns (spark-app-selector=<id>).
+    # Without this verb the job still succeeds but logs a noisy ERROR
+    # ("cannot deletecollection resource persistentvolumeclaims"). Our PVCs
+    # (datasets-pvc/results-pvc) carry no such label, so they are never matched.
+    verbs: ["get", "list", "watch", "deletecollection"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding

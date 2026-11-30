@@ -23,7 +23,7 @@ from typing import List
 
 NAMESPACE = "log-analysis"
 DRIVER_SERVICE_ACCOUNT = "spark-driver-sa"
-SPARK_IMAGE = "indranx/log-pyspark:v1"
+SPARK_IMAGE = "indranx/log-pyspark:v2"
 
 # Absolute path, NOT a bare "spark-submit" command: /opt/spark/bin is not on
 # PATH in the apache/spark:3.5.3-python3 base image (confirmed by `which
@@ -48,25 +48,75 @@ SPARKPI_CLASS = "org.apache.spark.examples.SparkPi"
 SPARKPI_ARG = "1000"  # number of Monte Carlo slices; keeps the job running ~10-20s
 
 
+# Phase 4: real PySpark entry points baked into log-pyspark:v2 at this path.
+SPARK_APP_DIR = "local:///opt/spark/app"
+
+# analysis name -> job script (relative to SPARK_APP_DIR). "sparkpi" is the
+# Phase 3 placeholder, kept as a smoke-test path for the benchmark harness.
+PYSPARK_ANALYSES = {
+    "status_codes": "jobs/status_codes.py",
+}
+SUPPORTED_ANALYSES = ["sparkpi"] + sorted(PYSPARK_ANALYSES)
+
+# dataset_size -> file under the datasets PVC (mounted at DATASETS_MOUNT).
+DATASET_FILES = {"1x": "1x.log", "2x": "2x.log", "4x": "4x.log", "8x": "8x.log"}
+SUPPORTED_DATASET_SIZES = sorted(DATASET_FILES)
+
+DATASETS_MOUNT = "/shared/datasets"
+RESULTS_MOUNT = "/shared/results"
+
+
 def new_job_id() -> str:
     """Pod-name-safe job id, e.g. 'log-analysis-3f9a2c1b8e'."""
     return f"log-analysis-{uuid.uuid4().hex[:10]}"
 
 
+def _volume_confs() -> List[str]:
+    """PVC mounts for BOTH driver and executors (executors read the data)."""
+    confs: List[str] = []
+    for role in ("driver", "executor"):
+        for name, claim, path, ro in (
+            ("datasets", "datasets-pvc", DATASETS_MOUNT, "true"),
+            ("results", "results-pvc", RESULTS_MOUNT, "false"),
+        ):
+            base = f"spark.kubernetes.{role}.volumes.persistentVolumeClaim.{name}"
+            confs += [
+                "--conf", f"{base}.options.claimName={claim}",
+                "--conf", f"{base}.mount.path={path}",
+                "--conf", f"{base}.mount.readOnly={ro}",
+            ]
+    return confs
+
+
 def build_spark_submit_argv(job_id: str, analysis: str, dataset_size: str) -> List[str]:
     """
-    Builds the full spark-submit argv list for the SparkPi placeholder job.
+    Builds the full spark-submit argv list. analysis="sparkpi" runs the
+    placeholder; any key of PYSPARK_ANALYSES runs that PySpark job against
+    DATASET_FILES[dataset_size]. Callers must validate both values first
+    (main.py returns 400 on unsupported ones).
 
     job_id becomes both the Spark app --name and the driver pod name
     (spark.kubernetes.driver.pod.name), so the caller knows the pod to poll
     before spark-submit's subprocess has returned.
     """
+    if analysis == "sparkpi":
+        target = ["--class", SPARKPI_CLASS]
+        payload = [SPARKPI_JAR, SPARKPI_ARG]
+    else:
+        target = []
+        payload = [
+            f"{SPARK_APP_DIR}/{PYSPARK_ANALYSES[analysis]}",
+            "--input", f"file://{DATASETS_MOUNT}/{DATASET_FILES[dataset_size]}",
+            "--output", f"file://{RESULTS_MOUNT}",
+            "--job-id", job_id,
+        ]
+
     return [
         SPARK_SUBMIT_BIN,
         "--master", K8S_MASTER,
         "--deploy-mode", "cluster",
         "--name", job_id,
-        "--class", SPARKPI_CLASS,
+        *target,
         "--conf", f"spark.kubernetes.namespace={NAMESPACE}",
         "--conf", f"spark.kubernetes.container.image={SPARK_IMAGE}",
         "--conf", f"spark.kubernetes.authenticate.driver.serviceAccountName={DRIVER_SERVICE_ACCOUNT}",
@@ -105,8 +155,8 @@ def build_spark_submit_argv(job_id: str, analysis: str, dataset_size: str) -> Li
         "--conf", "spark.dynamicAllocation.maxExecutors=4",
         "--conf", "spark.dynamicAllocation.executorIdleTimeout=60s",
         "--conf", "spark.sql.shuffle.partitions=16",
-        SPARKPI_JAR,
-        SPARKPI_ARG,
+        *_volume_confs(),
+        *payload,
     ]
 
 
