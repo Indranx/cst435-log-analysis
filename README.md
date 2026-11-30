@@ -14,15 +14,28 @@ Full architecture, decisions, and specs in `../report/anchors/architecture.md`.
 
 ## How to run
 
-**Not populated yet.** Implementation begins 29 Nov 2026. This section will contain:
-- Prerequisites (Docker, k3d or VMware, kubectl)
-- `make bootstrap` — set up the cluster
-- `make build && make push` — build and publish images
-- `make deploy` — apply manifests
-- `make submit ANALYSIS=status_codes SIZE=original` — run a Spark job
-- `make bench` — run the full E1-E6 benchmark suite
+**Status (end of Phase 5):** the 3-VM K3s cluster, NFS storage, the API and all five analyses are built and verified. Cluster bootstrap is in `infra/vm/README.md`; images are built on the master VM (see `refs/docker.md`); HPA, Locust and the benchmark harness are not built yet (Phases 7-9).
 
-See `Makefile` for the exact commands once populated.
+Using the running service (API at `http://192.168.50.10:30080`, reachable from the host on the VM network):
+
+```bash
+# Submit a job. analysis: status_codes | popular_urls | traffic_over_time | http_methods | data_transfer
+#                         (sparkpi is a smoke-test placeholder). dataset_size: 1x | 2x | 4x | 8x
+curl -s -X POST http://192.168.50.10:30080/jobs \
+  -H "content-type: application/json" \
+  -d '{"analysis":"popular_urls","dataset_size":"1x"}'          # -> {"job_id":"log-analysis-<10 hex>"}
+
+# Poll until phase is Succeeded (Submitted -> Pending -> Running -> Succeeded)
+curl -s http://192.168.50.10:30080/jobs/<job_id>
+
+# Read the result: rows as JSON, or a computed summary
+curl -s  http://192.168.50.10:30080/results/<job_id>
+curl -s "http://192.168.50.10:30080/results/<job_id>?format=summary"
+```
+
+Results are Parquet files at `/shared/results/<analysis>/<job_id>/` on the shared NFS volume. `GET /results` answers 409 while a job is still running and 404 for an unknown id.
+
+Planned (not yet implemented): `make bench` for the E1-E6 benchmark suite, plus the HPA and Locust load-test targets. See `Makefile` for the build/push/deploy targets that exist today.
 
 ## Repo layout
 

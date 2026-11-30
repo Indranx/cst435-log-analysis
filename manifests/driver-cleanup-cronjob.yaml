@@ -1,0 +1,105 @@
+# Phase 6c: reaps completed Spark driver pods.
+#
+# Spark-on-Kubernetes creates BARE driver pods (not Jobs), so Kubernetes'
+# pod-level `ttlSecondsAfterFinished` does not apply to them — that field
+# only exists on the Job spec, not on a Pod spec. Without this CronJob,
+# every spark-submit leaves a Completed pod behind forever (confirmed:
+# 8 Phase 4/5 driver pods still on the cluster, oldest 4h old, before this
+# manifest existed).
+#
+# Design choice (the sprint plan 6c): a standalone CronJob, not an
+# API-side delete. The API stays stateless about cleanup — it only
+# submits jobs and reads results. This CronJob gets its own ServiceAccount
+# with the narrowest RBAC that does the job: list + delete on pods in
+# log-analysis, nothing else. (Does NOT share api-sa / spark-driver-sa's
+# Role — this is the first piece of the Phase 8 per-SA RBAC tightening,
+# done here because a new SA was being created anyway.)
+#
+# Selector: `spark-role=driver` is set NATIVELY by Spark on every driver
+# pod (verified on existing Phase 4/5 pods via `kubectl get pods
+# --show-labels` — not something spark_submit.py adds itself). Only
+# Succeeded/Failed pods are targeted; Running/Pending drivers are never
+# touched.
+#
+# Image: alpine/k8s:1.30.6 — matches this cluster's k3s v1.30.6 (tech-stack.md
+# locked version). Verified pullable from master before this manifest was
+# written (`k3s crictl pull alpine/k8s:1.30.6`).
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: driver-cleanup-sa
+  namespace: log-analysis
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: driver-cleanup-role
+  namespace: log-analysis
+rules:
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["list", "delete"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: driver-cleanup-rolebinding
+  namespace: log-analysis
+subjects:
+  - kind: ServiceAccount
+    name: driver-cleanup-sa
+    namespace: log-analysis
+roleRef:
+  kind: Role
+  name: driver-cleanup-role
+  apiGroup: rbac.authorization.k8s.io
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: driver-pod-cleanup
+  namespace: log-analysis
+spec:
+  schedule: "*/5 * * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      # Guard against a stuck cleanup run itself piling up.
+      activeDeadlineSeconds: 60
+      backoffLimit: 1
+      template:
+        spec:
+          serviceAccountName: driver-cleanup-sa
+          restartPolicy: Never
+          # Must NOT land on the tainted master (same reasoning as every
+          # other non-driver workload) — no toleration here, so the default
+          # scheduler already keeps it off k3s-master; no pod template needed
+          # because this is a plain Job pod, not a Spark driver pod.
+          containers:
+            - name: cleanup
+              image: alpine/k8s:1.30.6
+              command:
+                - /bin/sh
+                - -c
+                - |
+                  set -e
+                  echo "Reaping completed Spark driver pods in log-analysis..."
+                  kubectl -n log-analysis delete pod \
+                    -l spark-role=driver \
+                    --field-selector=status.phase=Succeeded \
+                    --ignore-not-found=true
+                  kubectl -n log-analysis delete pod \
+                    -l spark-role=driver \
+                    --field-selector=status.phase=Failed \
+                    --ignore-not-found=true
+                  echo "Done."
+              resources:
+                requests:
+                  cpu: 50m
+                  memory: 64Mi
+                limits:
+                  cpu: 200m
+                  memory: 128Mi

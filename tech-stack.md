@@ -16,7 +16,8 @@ Exact versions used. Changing any of these requires updating this file and the r
 | Python (inside `apache/spark:3.5.3-python3`-based images: `log-pyspark`, `log-api`) | **3.8.10** — shipped by the base image, not chosen by us. Confirmed Phase 3 (`docker run --entrypoint python3 ... --version`). Do not use PEP 604 `X \| None` unions or bare `list[str]`/`dict[str,...]` generics (3.9+/3.10+ syntax) in code that runs inside these images. | — |
 | PySpark (pip, in Spark image) | pyspark | 3.5.3 (must match Spark) |
 | Parquet I/O (pip, in Spark image) | pyarrow | 17.0.0 |
-| REST API framework | FastAPI | latest stable at `pip install` time |
+| Parquet reads in the API (pip, in `log-api` image; `/results` endpoint) | pyarrow | 17.0.0 (last line with Python 3.8 wheels we use; same pin as the Spark image) |
+| REST API framework (pip, in `log-api` image) | FastAPI | 0.115.6 (with `uvicorn[standard]` 0.33.0, `pydantic` 2.10.4, `kubernetes` client 31.0.0) — pinned in `docker/api/requirements.txt` |
 | API load testing | Locust | latest stable |
 | Shared storage | NFS v4 | kernel-shipped |
 | VM hypervisor (P1 only) | VMware Workstation | latest |
