@@ -5,9 +5,9 @@
 
 ## How it works now
 
-**Phase 4 done for Spark.** Current images: `indranx/log-pyspark:v2` (Spark + pinned deps + `app/spark/` baked in) and `indranx/log-api:v4`. `log-pyspark:v1` and `log-api:v1/v2/v3` are pushed but superseded — never reference them.
+**Phase 5 done.** Current images: `indranx/log-pyspark:v4` (Spark + pinned deps + `app/spark/` baked in, all 5 analyses) and `indranx/log-api:v6` (FastAPI + spark-submit client + pyarrow for `/results`). `log-pyspark:v1-v3` and `log-api:v1-v5` are pushed but superseded — never reference them.
 
-- `docker/spark/Dockerfile` — `FROM apache/spark:3.5.3-python3`; installs pinned `pyspark==3.5.3` + `pyarrow==17.0.0`; `COPY app/spark/ /opt/spark/app/` (+ `chmod a+rX`); final `USER 185`. The app tree is baked in, so **any change to `app/spark/` requires a new `log-pyspark` tag** (Phase 5: v3), and `SPARK_IMAGE` in `app/api/spark_submit.py` must follow it (which in turn needs a `log-api` bump).
+- `docker/spark/Dockerfile` — `FROM apache/spark:3.5.3-python3`; installs pinned `pyspark==3.5.3` + `pyarrow==17.0.0`; `COPY app/spark/ /opt/spark/app/` (+ `chmod a+rX`); final `USER 185`. The app tree is baked in, so **any change to `app/spark/` requires a new `log-pyspark` tag** (Phase 5 used v3 then v4), and `SPARK_IMAGE` in `app/api/spark_submit.py` must follow it (which in turn needs a `log-api` bump).
 - `docker/spark/requirements.txt` — the pinned deps.
 - Build flow used in Phase 4 (no `make`): `scp -r app docker manifests k3s-master:/home/k3sadmin/cst435/coding/` then on master `docker build -t indranx/<img>:vN -f docker/<x>/Dockerfile .` and `docker push` (ask P1 first). The Windows host's Docker Desktop engine is not running.
 - Builds run on `k3s-master` (Docker CE 29.10.1 installed alongside K3s's containerd — different sockets, no conflict). `k3sadmin` is in the `docker` group.

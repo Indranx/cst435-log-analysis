@@ -23,7 +23,7 @@ from typing import List
 
 NAMESPACE = "log-analysis"
 DRIVER_SERVICE_ACCOUNT = "spark-driver-sa"
-SPARK_IMAGE = "indranx/log-pyspark:v2"
+SPARK_IMAGE = "indranx/log-pyspark:v4"
 
 # Absolute path, NOT a bare "spark-submit" command: /opt/spark/bin is not on
 # PATH in the apache/spark:3.5.3-python3 base image (confirmed by `which
@@ -55,6 +55,10 @@ SPARK_APP_DIR = "local:///opt/spark/app"
 # Phase 3 placeholder, kept as a smoke-test path for the benchmark harness.
 PYSPARK_ANALYSES = {
     "status_codes": "jobs/status_codes.py",
+    "popular_urls": "jobs/popular_urls.py",
+    "traffic_over_time": "jobs/traffic_over_time.py",
+    "http_methods": "jobs/http_methods.py",
+    "data_transfer": "jobs/data_transfer.py",
 }
 SUPPORTED_ANALYSES = ["sparkpi"] + sorted(PYSPARK_ANALYSES)
 

@@ -2,8 +2,11 @@
 # v1 (Phase 2): thin base — Apache Spark 3.5.3 (Python) + our Python deps. No app code yet.
 # v2 (Phase 4): COPYs app/spark/ to /opt/spark/app/ (jobs/, dependencies/, configs/).
 #   Driver and executors both run this image, so the job script is referenced as
-#   local:///opt/spark/app/jobs/<analysis>.py. The tree is baked in, so Phase 5
-#   (four more jobs) will need v3.
+#   local:///opt/spark/app/jobs/<analysis>.py. The tree is baked in, so any new
+#   job needs a new tag.
+# v3 (Phase 5): adds popular_urls, traffic_over_time, http_methods,
+#   data_transfer + dependencies/runner.py (shared job scaffolding).
+# v4 (Phase 5): http_methods keeps only valid method tokens (drops garbled lines).
 #
 # Build context is the repo root (coding/):
 #   docker build -t <user>/log-pyspark:v1 -f docker/spark/Dockerfile .

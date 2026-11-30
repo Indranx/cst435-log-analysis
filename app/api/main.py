@@ -1,12 +1,12 @@
 """
-FastAPI service — Phase 3 skeleton.
+FastAPI service.
 
 Endpoints (see refs/fastapi.md for the full contract):
-  POST /jobs              -> submit a Spark job (sparkpi | status_codes), returns {job_id}
+  POST /jobs              -> submit a Spark job (sparkpi or one of the 5 analyses), returns {job_id}
   GET  /jobs/{job_id}     -> poll driver pod status via the Kubernetes API
   GET  /healthz           -> liveness/readiness probe target
-  GET  /results/{job_id}  -> 501 Not Implemented (deferred to Phase 6: needs real
-                              analysis output on NFS)
+  GET  /results/{job_id}  -> rows from the job's Parquet output; ?format=summary
+                              returns a computed summary
 
 Stateless: no in-memory job registry. The driver pod IS the job record.
 """
@@ -16,14 +16,14 @@ from typing import Optional
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 
-from . import k8s, spark_submit
+from . import k8s, results, spark_submit
 
 # NOTE: apache/spark:3.5.3-python3 (this image's base, see docker/api/Dockerfile)
 # ships Python 3.8.10, not 3.11 (tech-stack.md's "Python 3.11" row describes
 # teammate k3d/local tooling, not this runtime — flagged for correction at
 # sprint close). No PEP 604 `X | None` unions below; use typing.Optional.
 
-app = FastAPI(title="log-analysis-api", version="0.4.0")
+app = FastAPI(title="log-analysis-api", version="0.5.0")
 
 
 class JobRequest(BaseModel):
@@ -92,18 +92,60 @@ async def get_job(job_id: str) -> JobStatusResponse:
 
 
 @app.get("/results/{job_id}")
-async def get_results(job_id: str, format: Optional[str] = None):
+def get_results(job_id: str, format: Optional[str] = None) -> dict:
     """
-    Deferred to Phase 6 — needs a real analysis job writing Parquet to NFS
-    before this can read anything back. Stubbed as 501 so Phase 3's
-    end-to-end smoke test can confirm the route exists and fails loudly
-    (not silently) rather than 404-ing as if it were never built.
+    Reads a finished job's Parquet output from the shared results volume.
+
+    Plain `def` (not async): it does blocking file I/O + CPU work, so FastAPI
+    runs it in its threadpool instead of stalling the event loop.
+
+    Default: rows as JSON (capped at results.MAX_ROWS).
+    ?format=summary: a real reduction over the rows (counts, shares, peaks) -
+    deliberately does work per request; it is the load path for Phase 7 HPA.
+
+    job_id -> analysis via the driver pod's `analysis` label; if the pod has
+    been cleaned up, fall back to scanning the results volume.
     """
-    raise HTTPException(
-        status_code=501,
-        detail=(
-            f"GET /results/{job_id} (format={format!r}) is not implemented yet. "
-            "Deferred to Phase 6 (real analyses) / Phase 7 (summary aggregation "
-            "endpoint for Locust/HPA load) — see the sprint plan history."
-        ),
-    )
+    if format not in (None, "summary"):
+        raise HTTPException(status_code=400, detail="format must be omitted or 'summary'")
+    if not results.is_valid_job_id(job_id):
+        raise HTTPException(status_code=404, detail=f"Unknown job '{job_id}'")
+
+    analysis: Optional[str] = None
+    info = k8s.get_driver_pod_info(job_id)
+    if info is not None:
+        if info["phase"] != "Succeeded":
+            raise HTTPException(
+                status_code=409,
+                detail=f"Job {job_id} is {info['phase']}; results are available once it Succeeded",
+            )
+        analysis = info["analysis"]
+        if analysis == "sparkpi":
+            raise HTTPException(status_code=400, detail="sparkpi jobs produce no results")
+    else:
+        analysis = results.find_analysis_by_scan(job_id)
+        if analysis is None:
+            raise HTTPException(status_code=404, detail=f"No job or results found for '{job_id}'")
+
+    if analysis not in results.ANALYSES:
+        raise HTTPException(status_code=500, detail=f"Job {job_id} has unknown analysis label {analysis!r}")
+
+    path = results.result_dir(analysis, job_id)
+    if not results.is_complete(path):
+        raise HTTPException(status_code=409, detail=f"Results for {job_id} are not fully written yet")
+
+    rows = results.read_rows(path)
+    if format == "summary":
+        return {
+            "job_id": job_id,
+            "analysis": analysis,
+            "row_count": len(rows),
+            "summary": results.summarize(analysis, rows),
+        }
+    return {
+        "job_id": job_id,
+        "analysis": analysis,
+        "row_count": len(rows),
+        "truncated": len(rows) > results.MAX_ROWS,
+        "rows": rows[: results.MAX_ROWS],
+    }

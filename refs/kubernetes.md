@@ -5,7 +5,7 @@
 
 ## How it works now
 
-**Phase 1 (cluster base) + Phase 2 (namespace, NFS PV/PVC, RBAC, Metrics Server pin) + Phase 3 (API deployment) + Phase 4 (RBAC verb, API v4) done.**
+**Phase 1 (cluster base) + Phase 2 (namespace, NFS PV/PVC, RBAC, Metrics Server pin) + Phase 3 (API deployment) + Phase 4 (RBAC verb, API v4) + Phase 5 (API v6, no manifest changes beyond the image tag) done.**
 
 Applied manifests in `log-analysis`:
 - `namespace.yaml` — `log-analysis`
@@ -15,7 +15,7 @@ Applied manifests in `log-analysis`:
 
 Metrics Server is applied by `../manifests/install-metrics-server.sh` at pinned version `v0.7.2`, patched with `--kubelet-insecure-tls`. `kubectl top nodes` returns values.
 
-- `api-deployment.yaml` — FastAPI Deployment, 1 replica, `serviceAccountName: api-sa`, image `indranx/log-api:v4`, mounts `datasets-pvc` (ro) + `results-pvc` (rw), CPU requests 200m / limits 500m, `/healthz` readiness+liveness probes.
+- `api-deployment.yaml` — FastAPI Deployment, 1 replica, `serviceAccountName: api-sa`, image `indranx/log-api:v6`, mounts `datasets-pvc` (ro) + `results-pvc` (rw), CPU requests 200m / limits 500m, `/healthz` readiness+liveness probes.
 - `api-service.yaml` — ClusterIP `log-analysis-api` :80 → :8000, for in-cluster callers and the future HPA.
 - `api-nodeport.yaml` — NodePort `log-analysis-api-nodeport`, fixed port 30080, for host-side `curl`/Locust access.
 

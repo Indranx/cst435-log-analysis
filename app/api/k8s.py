@@ -57,6 +57,22 @@ def get_driver_pod_phase(job_id: str) -> Optional[str]:
     return pod.status.phase
 
 
+def get_driver_pod_info(job_id: str) -> Optional[dict]:
+    """
+    Phase + `analysis` label of the driver pod, or None if the pod is gone.
+    Used by GET /results to map job_id -> analysis -> Parquet directory.
+    """
+    core_v1 = _get_core_v1()
+    try:
+        pod = core_v1.read_namespaced_pod(name=job_id, namespace=NAMESPACE)
+    except client.ApiException as exc:
+        if exc.status == 404:
+            return None
+        raise
+    labels = pod.metadata.labels or {}
+    return {"phase": pod.status.phase, "analysis": labels.get("analysis")}
+
+
 def get_driver_pod_detail(job_id: str) -> Optional[dict]:
     """
     Richer status for GET /jobs/{id}: phase + container-level reason if the

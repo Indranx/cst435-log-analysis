@@ -15,6 +15,9 @@
 #   (app/api/pod-templates/driver-template.yaml), the only mechanism vanilla
 #   Spark-on-K8s actually supports for this. Paired with the node selector,
 #   the driver lands on master as specs.md intends.
+# v4 (Phase 4): real status_codes submission + PVC mounts for driver/executors.
+# v5 (Phase 5): 5 analyses submittable; real GET /results (pyarrow added).
+# v6 (Phase 5): /results row cap 1000 -> 5000 (traffic_over_time has 1,369 rows).
 #
 # FROM apache/spark:3.5.3-python3 (not python:3.11-slim) — see the sprint plan
 # Step 2 decision: sharing the base with log-pyspark guarantees the spark-submit
