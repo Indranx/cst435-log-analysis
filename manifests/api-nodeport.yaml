@@ -1,0 +1,22 @@
+# NodePort for host-side access (curl from the Windows host / recording
+# machine, Locust in Phase 7 if run outside the cluster). Separate from
+# api-service.yaml's ClusterIP so the in-cluster address stays stable and
+# unaffected by this host-facing detail.
+#
+# Fixed nodePort 30080 (in the valid 30000-32767 range) so smoke-test /
+# report commands don't need to look up an assigned port each time.
+# Reachable at http://192.168.50.10:30080 (any node's IP works; master used
+# by convention since it's the SSH/scp jump point).
+apiVersion: v1
+kind: Service
+metadata:
+  name: log-analysis-api-nodeport
+  namespace: log-analysis
+spec:
+  type: NodePort
+  selector:
+    app: log-analysis-api
+  ports:
+    - port: 80
+      targetPort: 8000
+      nodePort: 30080

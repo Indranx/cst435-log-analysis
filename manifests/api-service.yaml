@@ -1,0 +1,16 @@
+# ClusterIP service for log-analysis-api — the stable in-cluster address.
+# External access (for curl from the host / Locust in Phase 7) goes through
+# api-nodeport.yaml instead; this ClusterIP is what HPA (Phase 7) and any
+# future in-cluster callers (Locust pod, if run in-cluster) would use.
+apiVersion: v1
+kind: Service
+metadata:
+  name: log-analysis-api
+  namespace: log-analysis
+spec:
+  type: ClusterIP
+  selector:
+    app: log-analysis-api
+  ports:
+    - port: 80
+      targetPort: 8000

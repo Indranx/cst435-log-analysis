@@ -1,0 +1,72 @@
+# FastAPI service Deployment. Uses api-sa (RBAC in spark-rbac.yaml) so it can
+# create Spark driver pods via spark-submit.
+#
+# CPU requests are REQUIRED (not optional) — HPA (Phase 7) cannot compute
+# utilization without them. See refs/fastapi.md / report/anchors/specs.md.
+#
+# Mounts both PVCs: datasets read-only (API never writes datasets), results
+# read-write (Phase 6+ result-reading endpoints need write access for now;
+# tightened later if the API turns out to only ever read results).
+#
+# Runs as UID 185 to match NFS ownership (same convention as pvc-smoke-test.yaml
+# and the log-pyspark / log-api images, which both run as 185 by default).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: log-analysis-api
+  namespace: log-analysis
+  labels:
+    app: log-analysis-api
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: log-analysis-api
+  template:
+    metadata:
+      labels:
+        app: log-analysis-api
+    spec:
+      serviceAccountName: api-sa
+      securityContext:
+        runAsUser: 185
+        runAsGroup: 185
+        fsGroup: 185
+      containers:
+        - name: api
+          image: indranx/log-api:v1
+          ports:
+            - containerPort: 8000
+          resources:
+            requests:
+              cpu: 200m
+              memory: 256Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8000
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 8000
+            initialDelaySeconds: 10
+            periodSeconds: 20
+          volumeMounts:
+            - name: datasets
+              mountPath: /mnt/datasets
+              readOnly: true
+            - name: results
+              mountPath: /mnt/results
+      volumes:
+        - name: datasets
+          persistentVolumeClaim:
+            claimName: datasets-pvc
+            readOnly: true
+        - name: results
+          persistentVolumeClaim:
+            claimName: results-pvc
