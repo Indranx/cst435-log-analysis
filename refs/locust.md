@@ -83,3 +83,22 @@ default web-UI mode on `:8089`.
 - **100 users is untested** — Phase 8 only verified 20 and 60 simulated users. If a future
   benchmark (Phase 9) needs heavier sustained load, re-measure RPS/CPU-per-pod rather than
   assuming linear scaling from these two data points.
+- **The `log-locust` Deployment can end up scaled to 0 replicas unexpectedly** — observed
+  directly (2026-12-01, during/after Phase 9's cluster topology work): `kubectl get
+  deployment log-locust` showed `0/0` with a `ScalingReplicaSet ... to 0 from 1` event, no
+  pod running, Service/NodePort objects still present (so a connection attempt hangs/returns
+  empty rather than a clean "connection refused" — easy to misread as a networking problem).
+  Cause not confirmed (likely incidental to Phase 9's cordon/taint toggling, not a Locust bug
+  itself). **Before any demo or sharing session, check it's actually running first:**
+  `kubectl -n log-analysis get deployment log-locust` (expect `1/1`); if `0/0`,
+  `kubectl -n log-analysis scale deployment log-locust --replicas=1` and wait for rollout.
+- **Sharing the Locust UI with someone outside the cluster's VM network** (a teammate, not
+  just the Windows host) works over Tailscale, but `localhost` in the browser always means
+  the *viewer's own machine* — Tailscale does not redirect that. The viewer must open the
+  **sharing machine's own Tailscale IP** (e.g. `http://100.x.y.z:8089`), found via `tailscale
+  status` on the sharing machine. The SSH tunnel feeding that port
+  (`ssh -L 8089:192.168.50.10:30081 k3s-master`, run on the Windows host) binds to loopback
+  only by default, which blocks everyone but the local machine itself — either bind it
+  explicitly (`ssh -L 0.0.0.0:8089:...`) plus allow it through Windows Firewall, or (cleaner)
+  leave the tunnel on loopback and run `tailscale serve --bg 8089` on the Windows host, which
+  gives a proper tailnet HTTPS URL without manual firewall/bind-address work.

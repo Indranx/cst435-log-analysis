@@ -54,3 +54,6 @@ Thumbs.db
 
 # Docker build artifacts
 *.tar
+
+benchmarks/results/metrics/
+benchmarks/results/*.log

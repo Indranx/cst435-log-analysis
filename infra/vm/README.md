@@ -2,7 +2,7 @@
 
 Passwords and the K3s join token are in `credentials.local.md` (git-ignored).
 
-**Sharing:** the VM disks contain the passwords, join token, and cluster settings. Share VM folders only with the team.
+**Sharing:** the VM disks contain the passwords, join token, and cluster settings. **Do NOT share VM folders or export OVFs.** Teammates access this cluster via Tailscale SSH into `k3s-master` instead (decision 2026-12-01 in `../../../report/anchors/decisions.md`). VM files stay on P1's host only.
 
 ## Host and OS
 - Hypervisor: VMware Workstation on Windows 11
