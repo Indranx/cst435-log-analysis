@@ -17,6 +17,11 @@ Planned harness:
 
 ## Contracts / invariants
 
+- **Every run is logged to CSV as it finishes** (one row per run, flushed immediately; `run_experiment.py`
+  skips runs already in the CSV, so an interrupted session resumes). Results are never taken from terminal
+  output. HWiNFO (laptop) and vmstat (VMs) are logged alongside with timestamps. Report tables are rebuilt
+  from these files by `probe/build_report_tables.py` into `results/report/`; raw files are never edited
+  (decision 2026-12-11).
 - **Every experiment is 5 measured runs + 1 warm-up.** The warm-up run is discarded. The warm-up populates NFS page cache so the measured runs see hot-cache reads.
 - **Execution time excludes `spark-submit` cold start.** Wall-clock measurement starts inside the PySpark job after `SparkSession.builder.getOrCreate()` returns, ends after the final `.write.parquet()`.
 - **Two speedup numbers are always reported** per experiment: vs E1 (sequential Python) and vs E2 (Spark local). This disaggregates Python-vs-JVM from distribution-vs-single.

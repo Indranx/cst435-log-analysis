@@ -252,9 +252,10 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("run_dir")
     ap.add_argument("--hwinfo", help="HWiNFO CSV log; the part covering this run is copied into monitoring/")
+    ap.add_argument("--sizes", help="comma-separated sizes to print, e.g. 8x,32x (summary.csv keeps all)")
     a = ap.parse_args()
     if a.hwinfo:
         cut_hwinfo(a.hwinfo, a.run_dir, None)
     out, dst = summarize(a.run_dir)
-    show(out)
+    show([r for r in out if not a.sizes or r["dataset"] in a.sizes.split(",")])
     print("\nwritten:", dst)

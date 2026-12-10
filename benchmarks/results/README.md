@@ -1,5 +1,14 @@
 # Benchmark results: index
 
+**Looking for the numbers in the report?** Use `report/`: one CSV per report table (Tables 7.1, 7.2,
+8.1, plus hardware and HWiNFO excerpts), built from the raw logs below by
+`../probe/build_report_tables.py`. See `report/README.md`.
+
+**How results are recorded.** Every run appends one CSV row the moment it finishes (experiment, size, run
+index, time, status, lines processed, timestamp; for Spark also job ID and peak executors), and the file
+is flushed at once. Runs are unattended, survive a dropped SSH session (re-running skips rows already
+recorded), and every table and chart is computed from these files, never copied off a terminal.
+
 Each benchmark run has its own folder. The harness still writes new rows to `results/E*.csv` and
 `results/metrics/` (the default paths in `harness/run_experiment.py`, the sequential scripts and the
 local runners). Once a run is finished and accepted, its files are moved into a new `runN_<workload>/`
@@ -11,8 +20,9 @@ before this layout existed.
 
 The same layout exists on the master VM at `~/cst435/coding/benchmarks/results/`.
 
-Git policy: raw `*.csv`, `*.log` and `metrics/` stay untracked (`.gitignore`). Each run's `README.md`,
-which holds the summary tables, is committed.
+Git policy: raw `*.csv`, `*.log` and `metrics/` stay untracked (`.gitignore`), and so do the
+`report/` CSVs. Each run's `README.md`, which holds the summary tables, is committed. The whole folder,
+CSVs included, is shared with the team as a copy of `coding/`.
 
 | Run | Folder | Date | Workload | Experiments × sizes | Result at 8x (Python vs best cluster) |
 |---|---|---|---|---|---|
