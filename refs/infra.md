@@ -1,6 +1,6 @@
 # infra — current state
 
-**Owns:** VM bootstrap scripts (P1's host) + k3d bootstrap (teammates' laptops) + NFS install.
+**Owns:** VM bootstrap scripts (P1's host) + teammate access (Tailscale; k3d dropped 2026-12-01) + NFS install.
 **Key files:** `../infra/vm/*.sh` (VM bootstrap, done), `../infra/vm/README.md` (setup record), `../infra/vm/credentials.local.md` (local only, git-ignored), `../infra/k3d/{bootstrap.sh,k3d-config.yaml}` (not yet created), `../../report/anchors/specs.md`.
 
 ## How it works now
@@ -20,7 +20,9 @@ Metrics Server is installed by `../manifests/install-metrics-server.sh` (see `ku
 | Worker 1 | k3s-worker-1 | ens34 | 192.168.50.11 | k3sworker1admin |
 | Worker 2 | k3s-worker-2 | ens37 | 192.168.50.12 | k3sworkeradmin2 |
 
-### k3d bootstrap (P2/P3/P4 laptops) — NOT YET IMPLEMENTED
+### k3d bootstrap — DROPPED (2026-12-01)
+Replaced by one shared cluster reached over Tailscale + SSH (decision in `../../report/anchors/decisions.md`). The `infra/k3d/` placeholder was removed in Phase 9f. Original plan kept below for the record.
+
 k3d 3-node cluster inside Docker Desktop on each team member's laptop. Planned scripts in `../infra/k3d/`:
 - `bootstrap.sh` — creates the cluster via `k3d cluster create`, applies manifests, prints next steps
 - `k3d-config.yaml` — the k3d declarative config (1 server + 2 agents)

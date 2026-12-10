@@ -22,7 +22,7 @@ Exact versions used. Changing any of these requires updating this file and the r
 | Shared storage | NFS v4 | kernel-shipped |
 | VM hypervisor (P1 only) | VMware Workstation | latest |
 | VM guest OS | Ubuntu Server | 24.04 LTS |
-| Local cluster for teammates | k3d | latest stable |
+| Local cluster for teammates | k3d (dropped 2026-12-01; Tailscale to P1's cluster instead) | — |
 | Local container runtime for teammates | Docker Desktop | latest stable |
 
 ## PySpark configuration (locked values)
