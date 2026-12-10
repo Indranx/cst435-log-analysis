@@ -1,0 +1,59 @@
+== PY phases 2x
+[phase] read+parse+aggregate pass    27.37 s
+[phase] sessionize (sort+scan)        2.14 s  of which sorted() 0.57 s; hosts=137979 order-breaks(descents) in input=585470
+[phase] write 7 outputs (+presort check)     0.72 s
+DIAG 2x run=1 elapsed=30.23s rows=6923088
+== PY phases 8x
+[phase] read+parse+aggregate pass   116.94 s
+[phase] sessionize (sort+scan)        6.40 s  of which sorted() 2.45 s; hosts=137979 order-breaks(descents) in input=2727632
+[phase] write 7 outputs (+presort check)     2.54 s
+DIAG 8x run=1 elapsed=125.88s rows=27692352
+== SPARK local phases 2x
+[phase] read+parse+cache            50.55 s
+[phase] sessionize(window+agg)       9.36 s
+[phase] out:hourly_dow               1.89 s
+[phase] out:filetype_status          1.51 s
+[phase] out:sessions_per_day         0.98 s
+[phase] out:session_duration_hist     0.85 s
+[phase] out:pages_hist               0.70 s
+[phase] out:top_sessions_by_bytes     0.50 s
+[phase] totals collect               0.33 s
+[phase] out:totals                   0.34 s
+[bench] elapsed_sec=67.008 warmup_sec=4.957 tag=DIAG_2x records=6923088 parts=6
+== SPARK event log 2x
+Traceback (most recent call last):
+  File "/tmp/diag/diag_eventlog.py", line 66, in <module>
+    main(sys.argv[1])
+  File "/tmp/diag/diag_eventlog.py", line 29, in main
+    with open(path) as fh:
+         ^^^^^^^^^^
+PermissionError: [Errno 13] Permission denied: '/tmp/diag/ev/local-1796742494891'
+== SPARK local phases 8x
+[phase] read+parse+cache           142.78 s
+[phase] sessionize(window+agg)      24.63 s
+[phase] out:hourly_dow               2.45 s
+[phase] out:filetype_status          3.37 s
+[phase] out:sessions_per_day         1.31 s
+[phase] out:session_duration_hist     1.07 s
+[phase] out:pages_hist               0.84 s
+[phase] out:top_sessions_by_bytes     0.60 s
+[phase] totals collect               0.39 s
+[phase] out:totals                   0.49 s
+[bench] elapsed_sec=177.937 warmup_sec=5.007 tag=DIAG_8x records=27692352 parts=23
+== SPARK event log 8x
+Traceback (most recent call last):
+  File "/tmp/diag/diag_eventlog.py", line 66, in <module>
+    main(sys.argv[1])
+  File "/tmp/diag/diag_eventlog.py", line 29, in main
+    with open(path) as fh:
+         ^^^^^^^^^^
+PermissionError: [Errno 13] Permission denied: '/tmp/diag/ev/local-1796742572331'
+== SPARK column cost 2x
+COL variant=c0 ncols=2 rows=6923088 elapsed=15.42
+COL variant=c1 ncols=3 rows=6923088 elapsed=17.92
+COL variant=c2 ncols=4 rows=6923088 elapsed=20.83
+COL variant=c3 ncols=5 rows=6923088 elapsed=20.94
+COL variant=c4 ncols=6 rows=6923088 elapsed=27.92
+COL variant=c5 ncols=7 rows=6923088 elapsed=28.62
+DIAG_DONE
+

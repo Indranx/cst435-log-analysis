@@ -1,0 +1,7 @@
+date (laptop local): 2026-12-10 09:37:39 MPST
+Power Scheme GUID: 381b4222-f694-41f0-9685-ff5bb260df2e  (Balanced)overlay (ded574b5... = Best performance): ded574b5-45a0-4f42-8737-46345c09c238
+battery status 2 (2=AC), charge 100%
+MSI Center mode: Extreme Performance (set by the user, not readable from software)
+clock k3s-master (UTC): 2026-12-10T01:37:41.848648565   laptop (UTC): 2026-12-10T01:37:41.394068300
+clock k3s-worker-1 (UTC): 2026-12-10T01:37:42.998383662   laptop (UTC): 2026-12-10T01:37:42.506758700
+clock k3s-worker-2 (UTC): 2026-12-10T01:37:43.901204329   laptop (UTC): 2026-12-10T01:37:43.420609200

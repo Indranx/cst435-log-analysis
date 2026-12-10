@@ -1,0 +1,190 @@
+clock skew master-laptop: 0.99 s
+
+== E11_local  (n=1)
+  elapsed                           31.18   runs: 31.2
+  n_exec                             4.00   runs: 4.0
+  slots                              8.00   runs: 8.0
+  tasks                             68.00   runs: 68.0
+  task_run_s                       126.36   runs: 126.4
+  task_cpu_s                        81.71   runs: 81.7
+  task_gc_s                          1.83   runs: 1.8
+  input_mb                         688.50   runs: 688.5
+  cpu_busy_pct                      64.66   runs: 64.7
+  slot_util_pct                     50.65   runs: 50.7
+  cpu_us_per_row                    23.61   runs: 23.6
+  master.usr                        12.82   runs: 12.8
+  master.sys                         9.34   runs: 9.3
+  master.iowait                      0.09   runs: 0.1
+  master.steal                       0.00   runs: 0.0
+  master.busy                       22.24   runs: 22.2
+  master.busy_per_vcpu         31 21 16 22
+  master.runq                        1.59   runs: 1.6
+  master.runq_max                    5.00   runs: 5.0
+  master.swap_io                     0.00   runs: 0.0
+  master.free_min_mb              4548.46   runs: 4548.5
+  master.net_rx_mbs                  0.03   runs: 0.0
+  master.net_rx_mb_total             0.71   runs: 0.7
+  master.disk_rmb_s                  0.01   runs: 0.0
+  master.disk_util                   0.68   runs: 0.7
+  worker-1.usr                      55.86   runs: 55.9
+  worker-1.sys                       9.92   runs: 9.9
+  worker-1.iowait                    0.04   runs: 0.0
+  worker-1.steal                     0.00   runs: 0.0
+  worker-1.busy                     65.81   runs: 65.8
+  worker-1.busy_per_vcpu       64 65 69 66
+  worker-1.runq                      3.85   runs: 3.9
+  worker-1.runq_max                 12.00   runs: 12.0
+  worker-1.swap_io                   0.00   runs: 0.0
+  worker-1.free_min_mb             119.27   runs: 119.3
+  worker-1.net_rx_mbs                0.12   runs: 0.1
+  worker-1.net_rx_mb_total           3.31   runs: 3.3
+  worker-1.disk_rmb_s                1.68   runs: 1.7
+  worker-1.disk_util                 1.99   runs: 2.0
+  worker-2.usr                      59.21   runs: 59.2
+  worker-2.sys                       9.95   runs: 10.0
+  worker-2.iowait                    0.01   runs: 0.0
+  worker-2.steal                     0.00   runs: 0.0
+  worker-2.busy                     69.17   runs: 69.2
+  worker-2.busy_per_vcpu       69 66 73 71
+  worker-2.runq                      4.63   runs: 4.6
+  worker-2.runq_max                 14.00   runs: 14.0
+  worker-2.swap_io                   0.00   runs: 0.0
+  worker-2.free_min_mb             113.54   runs: 113.5
+  worker-2.net_rx_mbs                0.10   runs: 0.1
+  worker-2.net_rx_mb_total           2.61   runs: 2.6
+  worker-2.disk_rmb_s                0.90   runs: 0.9
+  worker-2.disk_util                 0.91   runs: 0.9
+  host_cpu                          67.00   runs: 67.0
+  host_lcpu_gt90                     1.00   runs: 1.0
+  host_perf                         89.64   runs: 89.6
+  host_perf_min                     81.65   runs: 81.6
+  host_util                         59.92   runs: 59.9
+  host_freq                       2300.00   runs: 2300.0
+  host_queue                         1.88   runs: 1.9
+  vmx_lcpus                          6.74   runs: 6.7
+
+== E11_nfs  (n=1)
+  elapsed                           28.04   runs: 28.0
+  n_exec                             4.00   runs: 4.0
+  slots                              8.00   runs: 8.0
+  tasks                             68.00   runs: 68.0
+  task_run_s                       126.40   runs: 126.4
+  task_cpu_s                        82.64   runs: 82.6
+  task_gc_s                          2.27   runs: 2.3
+  input_mb                         688.50   runs: 688.5
+  cpu_busy_pct                      65.38   runs: 65.4
+  slot_util_pct                     56.35   runs: 56.4
+  cpu_us_per_row                    23.87   runs: 23.9
+  master.usr                        12.14   runs: 12.1
+  master.sys                         8.48   runs: 8.5
+  master.iowait                      0.03   runs: 0.0
+  master.steal                       0.00   runs: 0.0
+  master.busy                       20.65   runs: 20.7
+  master.busy_per_vcpu         18 23 23 20
+  master.runq                        1.04   runs: 1.0
+  master.runq_max                    4.00   runs: 4.0
+  master.swap_io                     0.00   runs: 0.0
+  master.free_min_mb              4645.86   runs: 4645.9
+  master.net_rx_mbs                  0.05   runs: 0.0
+  master.net_rx_mb_total             1.11   runs: 1.1
+  master.disk_rmb_s                  0.00   runs: 0.0
+  master.disk_util                   0.32   runs: 0.3
+  worker-1.usr                      57.23   runs: 57.2
+  worker-1.sys                      10.80   runs: 10.8
+  worker-1.iowait                    0.04   runs: 0.0
+  worker-1.steal                     0.00   runs: 0.0
+  worker-1.busy                     68.07   runs: 68.1
+  worker-1.busy_per_vcpu       66 69 69 70
+  worker-1.runq                      4.04   runs: 4.0
+  worker-1.runq_max                  8.00   runs: 8.0
+  worker-1.swap_io                   0.00   runs: 0.0
+  worker-1.free_min_mb             133.94   runs: 133.9
+  worker-1.net_rx_mbs                3.94   runs: 3.9
+  worker-1.net_rx_mb_total          94.59   runs: 94.6
+  worker-1.disk_rmb_s                0.02   runs: 0.0
+  worker-1.disk_util                 0.28   runs: 0.3
+  worker-2.usr                      56.73   runs: 56.7
+  worker-2.sys                      12.04   runs: 12.0
+  worker-2.iowait                    0.01   runs: 0.0
+  worker-2.steal                     0.00   runs: 0.0
+  worker-2.busy                     68.78   runs: 68.8
+  worker-2.busy_per_vcpu       70 69 65 74
+  worker-2.runq                      4.83   runs: 4.8
+  worker-2.runq_max                  8.00   runs: 8.0
+  worker-2.swap_io                   0.00   runs: 0.0
+  worker-2.free_min_mb             118.77   runs: 118.8
+  worker-2.net_rx_mbs                4.13   runs: 4.1
+  worker-2.net_rx_mb_total          99.02   runs: 99.0
+  worker-2.disk_rmb_s                0.00   runs: 0.0
+  worker-2.disk_util                 0.07   runs: 0.1
+  host_cpu                          59.68   runs: 59.7
+  host_lcpu_gt90                     0.09   runs: 0.1
+  host_perf                         90.95   runs: 91.0
+  host_perf_min                     82.59   runs: 82.6
+  host_util                         53.83   runs: 53.8
+  host_freq                       2300.00   runs: 2300.0
+  host_queue                         0.09   runs: 0.1
+  vmx_lcpus                          7.03   runs: 7.0
+
+== E7_start  (n=1)
+  elapsed                            9.96   runs: 10.0
+  n_exec                       None
+  slots                        None
+  tasks                        None
+  task_run_s                   None
+  task_cpu_s                   None
+  task_gc_s                    None
+  input_mb                     None
+  cpu_busy_pct                 None
+  slot_util_pct                None
+  cpu_us_per_row               None
+  master.usr                        16.79   runs: 16.8
+  master.sys                         1.12   runs: 1.1
+  master.iowait                      0.00   runs: 0.0
+  master.steal                       0.00   runs: 0.0
+  master.busy                       17.91   runs: 17.9
+  master.busy_per_vcpu         2 2 0 100
+  master.runq                        1.50   runs: 1.5
+  master.runq_max                    2.00   runs: 2.0
+  master.swap_io                     0.00   runs: 0.0
+  master.free_min_mb              5470.10   runs: 5470.1
+  master.net_rx_mbs                  0.00   runs: 0.0
+  master.net_rx_mb_total             0.00   runs: 0.0
+  master.disk_rmb_s                  0.00   runs: 0.0
+  master.disk_util                   0.02   runs: 0.0
+  worker-1.usr                       0.00   runs: 0.0
+  worker-1.sys                       0.29   runs: 0.3
+  worker-1.iowait                    0.00   runs: 0.0
+  worker-1.steal                     0.00   runs: 0.0
+  worker-1.busy                      0.29   runs: 0.3
+  worker-1.busy_per_vcpu       0 0 0 0
+  worker-1.runq                      0.00   runs: 0.0
+  worker-1.runq_max                  0.00   runs: 0.0
+  worker-1.swap_io                   0.00   runs: 0.0
+  worker-1.free_min_mb             179.38   runs: 179.4
+  worker-1.net_rx_mbs                0.00   runs: 0.0
+  worker-1.net_rx_mb_total           0.00   runs: 0.0
+  worker-1.disk_rmb_s                0.00   runs: 0.0
+  worker-1.disk_util                 0.02   runs: 0.0
+  worker-2.usr                       0.04   runs: 0.0
+  worker-2.sys                       0.38   runs: 0.4
+  worker-2.iowait                    0.00   runs: 0.0
+  worker-2.steal                     0.00   runs: 0.0
+  worker-2.busy                      0.42   runs: 0.4
+  worker-2.busy_per_vcpu       1 0 0 0
+  worker-2.runq                      0.00   runs: 0.0
+  worker-2.runq_max                  0.00   runs: 0.0
+  worker-2.swap_io                   0.00   runs: 0.0
+  worker-2.free_min_mb             182.76   runs: 182.8
+  worker-2.net_rx_mbs                0.00   runs: 0.0
+  worker-2.net_rx_mb_total           0.01   runs: 0.0
+  worker-2.disk_rmb_s                0.00   runs: 0.0
+  worker-2.disk_util                 0.00   runs: 0.0
+  host_cpu                          17.23   runs: 17.2
+  host_lcpu_gt90                     0.00   runs: 0.0
+  host_perf                        128.01   runs: 128.0
+  host_perf_min                    117.07   runs: 117.1
+  host_util                         22.45   runs: 22.4
+  host_freq                       2300.00   runs: 2300.0
+  host_queue                         0.00   runs: 0.0
+  vmx_lcpus                          1.29   runs: 1.3

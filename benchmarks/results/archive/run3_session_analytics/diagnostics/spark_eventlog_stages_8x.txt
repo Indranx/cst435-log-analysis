@@ -1,0 +1,35 @@
+stage job  name                                   tasks  wall_s    run_s    cpu_s   gc_s spill_mem spill_dsk   shw_MB   shr_MB    in_MB
+0     0    count at /diag/diag_run3_spark_phases.   160     3.6     11.4      0.5    0.2         0         0        0        0        0
+1     1    count at <unknown>:0                      23   139.4    522.4    492.0   10.5         0         0        0        0     2986
+2     2    count at <unknown>:0                      23     0.6      1.9      1.0    0.0         0         0        0        0      312
+4     3    count at <unknown>:0                       1     0.1      0.1      0.1    0.0         0         0        0        0        0
+5     4    count at <unknown>:0                      23     3.5     12.9     10.1    0.0         0         0      374        0      312
+7     5    count at <unknown>:0                      16    20.4     78.6     56.8    2.4         0         0        0      374        0
+9     6    count at <unknown>:0                      16     0.1      0.1      0.0    0.0         0         0        0        0       12
+12    7    count at <unknown>:0                       1     0.0      0.0      0.0    0.0         0         0        0        0        0
+13    8    csv at <unknown>:0                        23     1.6      5.7      3.1    0.2         0         0        0        0      312
+15    9    csv at <unknown>:0                         1     0.1      0.0      0.0    0.0         0         0        0        0        0
+17    10   csv at <unknown>:0                         1     0.1      0.0      0.0    0.0         0         0        0        0        0
+20    11   csv at <unknown>:0                         1     0.2      0.1      0.1    0.0         0         0        0        0        0
+21    12   csv at <unknown>:0                        23     2.7     10.2      6.4    0.5         0         0        0        0      312
+23    13   csv at <unknown>:0                         1     0.1      0.0      0.0    0.0         0         0        0        0        0
+25    14   csv at <unknown>:0                         1     0.0      0.0      0.0    0.0         0         0        0        0        0
+28    15   csv at <unknown>:0                         1     0.2      0.1      0.0    0.0         0         0        0        0        0
+30    16   csv at <unknown>:0                        16     0.6      1.9      0.9    0.1         0         0        0        0       12
+33    17   csv at <unknown>:0                         1     0.1      0.0      0.0    0.0         0         0        0        0        0
+36    18   csv at <unknown>:0                         1     0.1      0.0      0.0    0.0         0         0        0        0        0
+40    19   csv at <unknown>:0                         1     0.1      0.0      0.0    0.0         0         0        0        0        0
+42    20   csv at <unknown>:0                        16     0.3      0.9      0.3    0.0         0         0        0        0       12
+45    21   csv at <unknown>:0                         1     0.1      0.0      0.0    0.0         0         0        0        0        0
+48    22   csv at <unknown>:0                         1     0.0      0.0      0.0    0.0         0         0        0        0        0
+52    23   csv at <unknown>:0                         1     0.2      0.1      0.0    0.0         0         0        0        0        0
+54    24   csv at <unknown>:0                        16     0.3      0.9      0.3    0.0         0         0        0        0       12
+57    25   csv at <unknown>:0                         1     0.0      0.0      0.0    0.0         0         0        0        0        0
+60    26   csv at <unknown>:0                         1     0.0      0.0      0.0    0.0         0         0        0        0        0
+64    27   csv at <unknown>:0                         1     0.1      0.0      0.0    0.0         0         0        0        0        0
+66    28   csv at <unknown>:0                        16     0.3      0.7      0.2    0.0         0         0        0        0       12
+67    28   csv at <unknown>:0                         1     0.1      0.0      0.0    0.0         0         0        0        0        0
+69    29   collect at /diag/diag_run3_spark_phase    16     0.2      0.3      0.1    0.0         0         0        0        0       12
+72    30   collect at /diag/diag_run3_spark_phase     1     0.1      0.0      0.0    0.0         0         0        0        0        0
+73    31   csv at <unknown>:0                         1     0.3      0.2      0.0    0.0         0         0        0        0        0
+TOTAL stages=33 sum_wall=175.6 run=648.8 cpu=572.0 gc=14.0 spill_mem_MB=0 spill_disk_MB=0 shuffle_write_MB=374 input_MB=4307

@@ -29,9 +29,9 @@ data/*.log
 data/*.gz
 
 # Benchmark raw outputs (regenerated per run)
-benchmarks/results/*.csv
-benchmarks/results/*.json
-benchmarks/results/raw/
+benchmarks/results/**/*.csv
+benchmarks/results/**/*.json
+benchmarks/results/**/raw/
 
 # Kubernetes / local tools
 kubeconfig
@@ -55,5 +55,10 @@ Thumbs.db
 # Docker build artifacts
 *.tar
 
-benchmarks/results/metrics/
-benchmarks/results/*.log
+benchmarks/results/**/metrics/
+benchmarks/results/**/*.log
+
+# Raw per-node monitor dumps (vmstat/iostat/mpstat/sar); summaries, charts and READMEs are committed
+benchmarks/results/**/monitoring/vmstat/
+benchmarks/results/run4_monitoring/**/k3s-master/
+benchmarks/results/run4_monitoring/**/k3s-worker-*/

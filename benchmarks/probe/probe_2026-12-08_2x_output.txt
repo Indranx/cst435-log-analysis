@@ -1,0 +1,12 @@
+PY variant=loop        rows=6923224 elapsed=0.80 rows_per_s=8653216 us_per_row=0.116 maxrss_mb=12 sessions=0
+PY variant=parse       rows=6923088 elapsed=18.85 rows_per_s=367275 us_per_row=2.723 maxrss_mb=28 sessions=0
+PY variant=ts_strptime rows=6923088 elapsed=87.44 rows_per_s=79172 us_per_row=12.631 maxrss_mb=28 sessions=0
+PY variant=ts_fast     rows=6923088 elapsed=29.01 rows_per_s=238657 us_per_row=4.190 maxrss_mb=28 sessions=0
+PY variant=regex       rows=6923080 elapsed=17.03 rows_per_s=406414 us_per_row=2.461 maxrss_mb=28 sessions=0
+PY variant=sess_list   rows=6923088 elapsed=32.16 rows_per_s=215291 us_per_row=4.645 maxrss_mb=314 sessions=306523
+PY variant=sess_array  rows=6923088 elapsed=30.42 rows_per_s=227573 us_per_row=4.394 maxrss_mb=105 sessions=306523
+SP variant=count  rows=6923224 elapsed=1.78 rows_per_s=3898732 parts=6 
+SP variant=parse  rows=6923088 elapsed=16.99 rows_per_s=407558 parts=6 
+SP variant=ts     rows=6923088 elapsed=19.22 rows_per_s=360117 parts=6 epoch_nulls=0
+SP variant=regex  rows=6923080 elapsed=39.72 rows_per_s=174288 parts=6 
+SP variant=sess   rows=6923088 elapsed=20.61 rows_per_s=335951 parts=6 sessions=306523

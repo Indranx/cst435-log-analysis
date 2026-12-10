@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """
-Reads benchmarks/results/E{1..6}.csv, drops warm-ups/failures, and emits:
-  results/summary.csv                       mean, sample std-dev, CV%, throughput, 2 speedups
-  <fig-dir>/runtime_bars.png                mean runtime per dataset, error bars = std-dev
-  <fig-dir>/speedup_bars.png                speedup vs E1 and vs E2
-  <fig-dir>/cpu_timeseries_<ds>.png         per-run cluster CPU time-series (E3-E6)
+Reads benchmarks/results/E{1..6}.csv (or E{7..12}.csv with --workload
+log_analytics), drops warm-ups/failures, and emits:
+  results/summary[_log_analytics].csv       mean, sample std-dev, CV%, throughput, 2 speedups
+  <fig-dir>/runtime_bars[_log_analytics].png        mean runtime per dataset, error bars = std-dev
+  <fig-dir>/speedup_bars[_log_analytics].png        speedup vs E1/E7 and vs E2/E8
+  <fig-dir>/cpu_timeseries_<ds>[_log_analytics].png per-run cluster CPU time-series
 
     python analyze_results.py --results ../results --fig-dir ../../../report/figures/phase9
+    python analyze_results.py --workload log_analytics --results ../results --fig-dir ../../../report/figures/phase9
 """
 import argparse
 import csv
@@ -15,10 +17,22 @@ import os
 import statistics as st
 from collections import defaultdict
 
-EXPS = ["E1", "E2", "E3", "E4", "E5", "E6"]
+WORKLOAD_EXPS = {
+    "popular_urls": ["E1", "E2", "E3", "E4", "E5", "E6"],
+    "log_analytics": ["E7", "E8", "E9", "E10", "E11", "E12"],
+    "session_analytics": ["E7", "E8", "E9", "E10", "E11", "E12"],
+}
+WORKLOAD_LABEL = {
+    "popular_urls": {"E1": "E1 sequential Python", "E2": "E2 Spark local", "E3": "E3 K3s 1 node",
+                      "E4": "E4 K3s 2 nodes", "E5": "E5 K3s 3 nodes static", "E6": "E6 K3s 3 nodes + DA"},
+    "log_analytics": {"E7": "E7 sequential Python", "E8": "E8 Spark local", "E9": "E9 K3s 1 node",
+                       "E10": "E10 K3s 2 nodes", "E11": "E11 K3s 3 nodes static", "E12": "E12 K3s 3 nodes + DA"},
+}
+WORKLOAD_LABEL["session_analytics"] = WORKLOAD_LABEL["log_analytics"]
 DSS = ["1x", "2x", "4x", "8x", "16x", "32x"]
-LABEL = {"E1": "E1 sequential Python", "E2": "E2 Spark local", "E3": "E3 K3s 1 node",
-         "E4": "E4 K3s 2 nodes", "E5": "E5 K3s 3 nodes static", "E6": "E6 K3s 3 nodes + DA"}
+# Set by main() per --workload; module-level so summarize()/charts() stay unchanged.
+EXPS = WORKLOAD_EXPS["popular_urls"]
+LABEL = WORKLOAD_LABEL["popular_urls"]
 
 
 def load(results):
@@ -45,6 +59,7 @@ def load(results):
 def summarize(data, recs, fails):
     rows = []
     mean = {k: st.mean(v) for k, v in data.items()}
+    base1, base2 = EXPS[0], EXPS[1]  # sequential Python, Spark local - whichever set is active
     for e in EXPS:
         for d in DSS:
             k = (e, d)
@@ -61,14 +76,14 @@ def summarize(data, recs, fails):
                 min_sec=min(v), max_sec=max(v),
                 records=recs.get(d, ""),
                 throughput_rec_per_sec=round(recs[d] / m) if d in recs else "",
-                speedup_vs_E1=round(mean[("E1", d)] / m, 3) if ("E1", d) in mean else "",
-                speedup_vs_E2=round(mean[("E2", d)] / m, 3) if ("E2", d) in mean else ""))
+                speedup_vs_base1=round(mean[(base1, d)] / m, 3) if (base1, d) in mean else "",
+                speedup_vs_base2=round(mean[(base2, d)] / m, 3) if (base2, d) in mean else ""))
     return rows
 
 
 def write_csv(rows, path):
     cols = ["experiment", "dataset", "n", "failed", "mean_sec", "sd_sec", "cv_pct", "min_sec",
-            "max_sec", "records", "throughput_rec_per_sec", "speedup_vs_E1", "speedup_vs_E2"]
+            "max_sec", "records", "throughput_rec_per_sec", "speedup_vs_base1", "speedup_vs_base2"]
     with open(path, "w", newline="") as fh:
         w = csv.DictWriter(fh, fieldnames=cols)
         w.writeheader()
@@ -76,15 +91,17 @@ def write_csv(rows, path):
             w.writerow(r)
 
 
-def charts(rows, results, fig_dir):
+def charts(rows, results, fig_dir, suffix="", workload_name="popular_urls"):
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
     os.makedirs(fig_dir, exist_ok=True)
     by = {(r["experiment"], r["dataset"]): r for r in rows if r.get("mean_sec") is not None}
     exps = [e for e in EXPS if any((e, d) in by for d in DSS)]
-    colors = {"E1": "#8c8c8c", "E2": "#4c78a8", "E3": "#f58518", "E4": "#e45756",
-              "E5": "#54a24b", "E6": "#b279a2"}
+    # Colors by position (seq-Python, Spark-local, 1/2/4-node, 4-node+DA) so both
+    # workload sets (E1-E6 and E7-E12) get the same visual encoding.
+    palette = ["#8c8c8c", "#4c78a8", "#f58518", "#e45756", "#54a24b", "#b279a2"]
+    colors = {e: palette[i % len(palette)] for i, e in enumerate(EXPS)}
     w = 0.8 / max(len(exps), 1)
 
     def grouped(ax, field, ylabel, err=None, log=False):
@@ -105,28 +122,31 @@ def charts(rows, results, fig_dir):
             ax.set_yscale("log")
         ax.grid(axis="y", alpha=0.3)
 
+    base1, base2 = EXPS[0], EXPS[1]
+
     fig, ax = plt.subplots(figsize=(9, 5))
     grouped(ax, "mean_sec", "mean runtime (s), 5 runs, error bar = sample std-dev", "sd_sec")
-    ax.set_title("popular_urls analysis: runtime by environment and dataset size")
+    ax.set_title("%s analysis: runtime by environment and dataset size" % workload_name)
     ax.legend(fontsize=8)
     fig.tight_layout()
-    fig.savefig(os.path.join(fig_dir, "runtime_bars.png"), dpi=160)
+    fig.savefig(os.path.join(fig_dir, "runtime_bars%s.png" % suffix), dpi=160)
     plt.close(fig)
 
     fig, axs = plt.subplots(1, 2, figsize=(13, 5))
-    for ax, field, ttl in ((axs[0], "speedup_vs_E1", "speedup vs E1 (sequential Python)"),
-                           (axs[1], "speedup_vs_E2", "speedup vs E2 (Spark local)")):
+    for ax, field, ttl in ((axs[0], "speedup_vs_base1", "speedup vs %s (sequential Python)" % base1),
+                           (axs[1], "speedup_vs_base2", "speedup vs %s (Spark local)" % base2)):
         grouped(ax, field, "speedup (x)")
         ax.axhline(1.0, color="k", lw=0.8, ls="--")
         ax.set_title(ttl)
     axs[0].legend(fontsize=8)
     fig.tight_layout()
-    fig.savefig(os.path.join(fig_dir, "speedup_bars.png"), dpi=160)
+    fig.savefig(os.path.join(fig_dir, "speedup_bars%s.png" % suffix), dpi=160)
     plt.close(fig)
 
     # CPU time-series: cluster-wide executor+driver CPU for run3 of the biggest dataset available.
+    cluster_exps = tuple(EXPS[2:6])  # the four K3s-topology experiments (E3-E6 or E9-E12)
     for d in ("8x", "4x"):
-        files = {e: os.path.join(results, "metrics", "%s_%s_run3.csv" % (e, d)) for e in ("E3", "E4", "E5", "E6")}
+        files = {e: os.path.join(results, "metrics", "%s_%s_run3.csv" % (e, d)) for e in cluster_exps}
         files = {e: p for e, p in files.items() if os.path.exists(p)}
         if not files:
             continue
@@ -149,30 +169,39 @@ def charts(rows, results, fig_dir):
             ax.grid(alpha=0.3)
             ax.legend(fontsize=7)
         fig.tight_layout()
-        fig.savefig(os.path.join(fig_dir, "cpu_timeseries_%s.png" % d), dpi=150)
+        fig.savefig(os.path.join(fig_dir, "cpu_timeseries_%s%s.png" % (d, suffix)), dpi=150)
         plt.close(fig)
         break
 
 
 def main():
+    global EXPS, LABEL
     ap = argparse.ArgumentParser()
     ap.add_argument("--results", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "results"))
     ap.add_argument("--fig-dir")
     ap.add_argument("--no-charts", action="store_true")
+    ap.add_argument("--workload", default="popular_urls", choices=sorted(WORKLOAD_EXPS))
     a = ap.parse_args()
+    EXPS = WORKLOAD_EXPS[a.workload]
+    LABEL = WORKLOAD_LABEL[a.workload]
+    suffix = "" if a.workload == "popular_urls" else "_" + a.workload
+    summary_name = "summary.csv" if a.workload == "popular_urls" else "summary_%s.csv" % a.workload
+
     data, recs, fails = load(a.results)
     rows = summarize(data, recs, fails)
-    write_csv(rows, os.path.join(a.results, "summary.csv"))
-    print("%-4s %-3s %2s %9s %8s %6s %12s %8s %8s" % ("exp", "ds", "n", "mean_s", "sd_s", "cv%", "rec/s", "xE1", "xE2"))
+    write_csv(rows, os.path.join(a.results, summary_name))
+    base1, base2 = EXPS[0], EXPS[1]
+    print("%-5s %-3s %2s %9s %8s %6s %12s %8s %8s" % ("exp", "ds", "n", "mean_s", "sd_s", "cv%", "rec/s",
+                                                        "x" + base1, "x" + base2))
     for r in rows:
         if r.get("mean_sec") is None:
-            print("%-4s %-3s  no successful runs (failed=%s)" % (r["experiment"], r["dataset"], r["failed"]))
+            print("%-5s %-3s  no successful runs (failed=%s)" % (r["experiment"], r["dataset"], r["failed"]))
             continue
-        print("%-4s %-3s %2d %9.2f %8.2f %6.1f %12s %8s %8s" % (
+        print("%-5s %-3s %2d %9.2f %8.2f %6.1f %12s %8s %8s" % (
             r["experiment"], r["dataset"], r["n"], r["mean_sec"], r["sd_sec"], r["cv_pct"],
-            r["throughput_rec_per_sec"], r["speedup_vs_E1"], r["speedup_vs_E2"]))
+            r["throughput_rec_per_sec"], r["speedup_vs_base1"], r["speedup_vs_base2"]))
     if a.fig_dir and not a.no_charts:
-        charts(rows, a.results, a.fig_dir)
+        charts(rows, a.results, a.fig_dir, suffix=suffix, workload_name=a.workload)
 
 
 if __name__ == "__main__":
