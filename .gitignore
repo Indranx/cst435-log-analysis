@@ -30,6 +30,7 @@ data/*.gz
 
 # Benchmark raw outputs (regenerated per run)
 benchmarks/results/**/*.csv
+!benchmarks/results/report/*.csv
 benchmarks/results/**/*.json
 benchmarks/results/**/raw/
 

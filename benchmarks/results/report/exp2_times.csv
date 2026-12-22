@@ -1,0 +1,5 @@
+experiment,setup,size,runs,mean_s,sd_s,speed_vs_python
+E7,"Python, 1 core",8x,5,117.2,2.37,1.00
+E8,"Spark local, 4 cores",8x,5,173.4,1.20,0.68
+E11,"Cluster, 4 executors",8x,5,152.2,1.45,0.77
+E12,"Cluster, 4 executors + DA",8x,5,151.3,1.66,0.77

@@ -1,0 +1,17 @@
+experiment_no,experiment,setup,size,mean_s,laptop_clock_ghz,cpu_temp_max_c,package_power_w,power_limit_hit_pct,cores_throttling_pct,vm_busy_master_pct,vm_busy_w1_pct,vm_busy_w2_pct,iowait_max_pct
+1,E1,"Python, 1 core",8x,22.0,3.12,97,16,0,52,19,0,1,0.0
+1,E2,"Spark local, 4 cores",8x,27.6,2.59,99,20,0,32,86,0,1,0.0
+1,E3,"Cluster, 1 executor",8x,47.3,3.01,100,20,0,52,44,0,1,0.0
+1,E4,"Cluster, 2 executors",8x,34.5,2.75,97,22,0,36,11,70,1,0.5
+1,E5,"Cluster, 4 executors",8x,30.7,2.54,96,23,0,22,17,65,65,0.2
+1,E6,"Cluster, 4 executors + DA",8x,30.5,2.60,100,22,0,23,17,61,63,0.1
+1,E1,"Python, 1 core",32x,105.3,3.16,100,19,0,69,27,0,1,0.0
+1,E2,"Spark local, 4 cores",32x,107.4,2.41,100,21,0,30,95,0,1,0.1
+1,E3,"Cluster, 1 executor",32x,178.8,2.68,100,21,0,49,56,0,1,0.1
+1,E4,"Cluster, 2 executors",32x,137.9,2.26,99,22,0,20,25,91,1,1.1
+1,E5,"Cluster, 4 executors",32x,119.6,2.00,98,22,0,16,38,89,89,0.5
+1,E6,"Cluster, 4 executors + DA",32x,118.2,1.99,99,22,0,15,38,90,87,0.8
+2,E7,"Python, 1 core",8x,117.2,3.04,100,19,0,58,19,0,1,0.0
+2,E8,"Spark local, 4 cores",8x,173.4,2.66,100,19,0,33,91,0,1,0.0
+2,E11,"Cluster, 4 executors",8x,152.2,2.19,99,22,0,19,12,86,76,0.0
+2,E12,"Cluster, 4 executors + DA",8x,151.3,2.23,98,22,0,21,12,81,81,0.0
