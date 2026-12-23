@@ -20,9 +20,8 @@ before this layout existed.
 
 The same layout exists on the master VM at `~/cst435/coding/benchmarks/results/`.
 
-Git policy: raw `*.csv`, `*.log` and `metrics/` stay untracked (`.gitignore`), and so do the
-`report/` CSVs. Each run's `README.md`, which holds the summary tables, is committed. The whole folder,
-CSVs included, is shared with the team as a copy of `coding/`.
+Git policy: raw `*.csv`, `*.log` and `metrics/` stay untracked (`.gitignore`). The final tables in `report/`
+and each run's `README.md`, which holds the summary tables, are committed.
 
 | Run | Folder | Date | Workload | Experiments × sizes | Result at 8x (Python vs best cluster) |
 |---|---|---|---|---|---|
